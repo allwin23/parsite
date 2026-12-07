@@ -1,15 +1,7 @@
 import React from 'react';
-import {
-  Sparkles,
-  Layers,
-  Zap,
-  Moon,
-  Sun,
-  Settings,
-} from 'lucide-react';
-import { usePromptVault } from '../context/PromptVaultContext';
+import { Layers, Terminal, Settings, Briefcase, Gauge, Flame } from 'lucide-react';
 
-export type AppMode = 'library' | 'trace';
+export type AppMode = 'library' | 'trace' | 'parsave' | 'efficiency' | 'motivation';
 
 interface TopNavProps {
   currentMode: AppMode;
@@ -17,86 +9,120 @@ interface TopNavProps {
   onOpenTraceSettings?: () => void;
 }
 
+const NAV_ITEMS: { id: AppMode; label: string; shortLabel: string; icon: React.ComponentType<{ className?: string; strokeWidth?: number }> }[] = [
+  { id: 'library', label: 'Prompt Library', shortLabel: 'Library', icon: Layers },
+  { id: 'trace', label: 'Trace Assist', shortLabel: 'Trace', icon: Terminal },
+  { id: 'parsave', label: 'Parsave', shortLabel: 'Parsave', icon: Briefcase },
+  { id: 'efficiency', label: 'Efficiency', shortLabel: 'Eff.', icon: Gauge },
+  { id: 'motivation', label: 'Motivation Corner', shortLabel: 'Motive', icon: Flame },
+];
+
 export const TopNav: React.FC<TopNavProps> = ({
   currentMode,
   onModeChange,
   onOpenTraceSettings,
 }) => {
-  const { isDarkMode, toggleDarkMode } = usePromptVault();
-
   return (
-    <nav className="h-14 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 flex items-center justify-between shrink-0 z-30">
-      {/* Brand & Logo */}
-      <div className="flex items-center gap-3">
-        <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shadow-xs">
-          <Sparkles className="w-4 h-4" />
+    <nav className="h-14 bg-[#000000] border-b border-[#262626] px-4 sm:px-6 flex items-center justify-between gap-4 shrink-0 z-30 pt-[env(safe-area-inset-top)]">
+      {/* Brand Mark */}
+      <div className="flex items-center gap-3 min-w-0">
+        <div className="w-7 h-7 border border-[#FFFFFF] bg-[#000000] text-[#FFFFFF] flex items-center justify-center font-semibold text-xs tracking-tight shrink-0">
+          PV
         </div>
-        <div className="flex items-center gap-2">
-          <span className="font-bold text-slate-900 dark:text-slate-100 text-base tracking-tight">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="font-bold text-[#FFFFFF] text-[15px] tracking-[-0.02em] truncate">
             PromptVault
           </span>
-          <span className="hidden sm:inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 font-medium">
-            Pro
+          <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-medium text-[#8C8C8C] border border-[#262626] px-2 py-0.5 rounded-[2px]">
+            <span className="w-1.5 h-1.5 bg-[#FF5500] inline-block" />
+            <span>Pro</span>
           </span>
         </div>
       </div>
 
-      {/* Top-Level Mode Switcher */}
-      <div className="flex items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200/80 dark:border-slate-700/80">
-        <button
-          onClick={() => onModeChange('library')}
-          className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-            currentMode === 'library'
-              ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-xs'
-              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-          }`}
-        >
-          <Layers className="w-3.5 h-3.5" />
-          <span>Prompt Library</span>
-        </button>
-
-        <button
-          onClick={() => onModeChange('trace')}
-          className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-            currentMode === 'trace'
-              ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-xs'
-              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-          }`}
-        >
-          <Zap className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
-          <span>Trace Assist</span>
-          <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400">
-            CLI
-          </span>
-        </button>
+      {/* Desktop Mode Switcher */}
+      <div className="hidden md:flex items-center border border-[#262626] bg-[#000000] rounded-[2px] divide-x divide-[#262626]">
+        {NAV_ITEMS.map((item) => {
+          const Icon = item.icon;
+          const isActive = currentMode === item.id;
+          return (
+            <button
+              key={item.id}
+              onClick={() => onModeChange(item.id)}
+              className={`flex items-center gap-2 px-3.5 py-1.5 text-xs font-medium transition-colors duration-150 ease-out cursor-pointer ${
+                isActive
+                  ? 'bg-[#FFFFFF] text-[#000000] font-semibold'
+                  : 'bg-transparent text-[#8C8C8C] hover:text-[#FFFFFF]'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" strokeWidth={1.5} />
+              <span>{item.label}</span>
+              {item.id === 'trace' && (
+                <span className="w-1.5 h-1.5 bg-[#FF5500] inline-block" />
+              )}
+            </button>
+          );
+        })}
       </div>
 
-      {/* Right Tools: Dark Mode, Settings & Status */}
-      <div className="flex items-center gap-2">
+      {/* Right Status / Mobile Active Label */}
+      <div className="flex items-center gap-3 shrink-0">
         {currentMode === 'trace' && onOpenTraceSettings && (
           <button
             onClick={onOpenTraceSettings}
-            className="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer flex items-center gap-1.5 text-xs font-medium"
+            className="px-3 py-1.5 border border-[#262626] hover:border-[#14B8A6] text-[#FFFFFF] text-xs font-medium transition-colors duration-150 ease-out cursor-pointer flex items-center gap-1.5 rounded-[2px]"
             title="Configure Gemini API Key & Model"
           >
-            <Settings className="w-4 h-4" />
+            <Settings className="w-3.5 h-3.5" strokeWidth={1.5} />
             <span className="hidden md:inline">Gemini Key</span>
           </button>
         )}
 
-        {/* Theme Toggle */}
-        <button
-          onClick={toggleDarkMode}
-          className="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-          title="Toggle Light / Dark mode"
-        >
-          {isDarkMode ? (
-            <Sun className="w-4 h-4 text-amber-400" />
-          ) : (
-            <Moon className="w-4 h-4 text-slate-600" />
-          )}
-        </button>
+        <div className="flex items-center gap-2 text-xs text-[#8C8C8C]">
+          <span className="w-1.5 h-1.5 bg-[#14B8A6] inline-block" />
+          <span className="md:hidden font-medium text-[#FFFFFF]">
+            {NAV_ITEMS.find((n) => n.id === currentMode)?.shortLabel}
+          </span>
+          <span className="hidden md:inline">Ready</span>
+        </div>
       </div>
+    </nav>
+  );
+};
+
+interface MobileBottomNavProps {
+  currentMode: AppMode;
+  onModeChange: (mode: AppMode) => void;
+}
+
+export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
+  currentMode,
+  onModeChange,
+}) => {
+  return (
+    <nav
+      aria-label="Mobile navigation"
+      className="md:hidden shrink-0 bg-[#000000] border-t border-[#262626] grid grid-cols-5 divide-x divide-[#262626] pb-[env(safe-area-inset-bottom)] z-30"
+    >
+      {NAV_ITEMS.map((item) => {
+        const Icon = item.icon;
+        const isActive = currentMode === item.id;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => onModeChange(item.id)}
+            className={`min-h-[54px] flex flex-col items-center justify-center gap-1 px-1 py-2 text-[10px] font-medium transition-colors duration-150 cursor-pointer ${
+              isActive
+                ? 'bg-[#FFFFFF] text-[#000000] font-semibold'
+                : 'bg-[#000000] text-[#8C8C8C] hover:text-[#FFFFFF]'
+            }`}
+          >
+            <Icon className="w-4 h-4" strokeWidth={1.5} />
+            <span>{item.shortLabel}</span>
+          </button>
+        );
+      })}
     </nav>
   );
 };

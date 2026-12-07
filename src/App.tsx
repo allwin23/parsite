@@ -10,8 +10,11 @@ import { SupabaseBanner } from './components/SupabaseBanner';
 import { EmptyState } from './components/EmptyState';
 import { SkeletonGrid } from './components/SkeletonGrid';
 import { Toast } from './components/Toast';
-import { TopNav, type AppMode } from './components/TopNav';
+import { TopNav, MobileBottomNav, type AppMode } from './components/TopNav';
 import { TraceWorkspace } from './components/trace/TraceWorkspace';
+import { ParsaveWorkspace } from './components/parsave/ParsaveWorkspace';
+import { EfficiencyWorkspace } from './components/efficiency/EfficiencyWorkspace';
+import { MotivationWorkspace } from './components/motivation/MotivationWorkspace';
 
 const MODE_STORAGE_KEY = 'promptvault_app_mode';
 
@@ -19,24 +22,24 @@ const PromptLibraryWorkspace: React.FC = () => {
   const { isLoading, filteredPrompts } = usePromptVault();
 
   return (
-    <div className="flex-1 flex overflow-hidden min-h-0">
-      {/* Left Project Sidebar */}
+    <div className="flex-1 flex overflow-hidden min-h-0 bg-[#000000]">
+      {/* Left Project Directory */}
       <Sidebar />
 
       {/* Main Content Workspace */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
+      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto bg-[#000000]">
         <Header />
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">
-          <div className="max-w-7xl mx-auto">
+        <main className="flex-1 px-6 py-10 sm:px-8 sm:py-12 lg:px-12 lg:py-14">
+          <div className="max-w-7xl">
             {isLoading ? (
               <SkeletonGrid />
             ) : filteredPrompts.length === 0 ? (
               <EmptyState />
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {filteredPrompts.map((prompt) => (
-                  <PromptCard key={prompt.id} prompt={prompt} />
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 border-t border-l border-[#262626]">
+                {filteredPrompts.map((prompt, index) => (
+                  <PromptCard key={prompt.id} prompt={prompt} index={index} />
                 ))}
               </div>
             )}
@@ -56,7 +59,15 @@ const MainLayout: React.FC = () => {
   const [currentMode, setCurrentMode] = useState<AppMode>(() => {
     if (typeof window !== 'undefined') {
       const stored = localStorage.getItem(MODE_STORAGE_KEY) as AppMode | null;
-      if (stored === 'library' || stored === 'trace') return stored;
+      if (
+        stored === 'library' ||
+        stored === 'trace' ||
+        stored === 'parsave' ||
+        stored === 'efficiency' ||
+        stored === 'motivation'
+      ) {
+        return stored;
+      }
     }
     return 'library';
   });
@@ -67,24 +78,30 @@ const MainLayout: React.FC = () => {
   };
 
   return (
-    <div className="h-screen flex flex-col overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans transition-colors duration-150">
-      {/* Supabase status / setup guide banner */}
+    <div className="h-dvh flex flex-col overflow-hidden bg-[#000000] text-[#E5E5E5] font-sans">
+      {/* Supabase connection notice */}
       <SupabaseBanner />
 
-      {/* Clean Top Navigation Bar with Mode Switcher */}
-      <TopNav
-        currentMode={currentMode}
-        onModeChange={handleModeChange}
-      />
+      {/* Top Navigation Bar */}
+      <TopNav currentMode={currentMode} onModeChange={handleModeChange} />
 
-      {/* Dynamic Workspace based on Mode */}
+      {/* Dynamic Workspace */}
       <div className="flex-1 flex overflow-hidden min-h-0">
         {currentMode === 'library' ? (
           <PromptLibraryWorkspace />
-        ) : (
+        ) : currentMode === 'trace' ? (
           <TraceWorkspace />
+        ) : currentMode === 'parsave' ? (
+          <ParsaveWorkspace />
+        ) : currentMode === 'efficiency' ? (
+          <EfficiencyWorkspace />
+        ) : (
+          <MotivationWorkspace />
         )}
       </div>
+
+      {/* Mobile / APK Bottom Navigation Bar */}
+      <MobileBottomNav currentMode={currentMode} onModeChange={handleModeChange} />
 
       {/* Global Notifications */}
       <Toast />
