@@ -5,7 +5,7 @@ export const INITIAL_PROJECTS: Project[] = [
     id: 'proj-1',
     name: 'Frontend Architecture',
     description: 'React, Next.js, UI/UX systems & performance',
-    color: '#3b82f6',
+    color: '#14B8A6',
     created_at: new Date(Date.now() - 86400000 * 5).toISOString(),
     updated_at: new Date(Date.now() - 86400000 * 5).toISOString(),
     prompt_count: 2,

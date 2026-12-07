@@ -12,43 +12,44 @@ export const DeleteConfirmModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md shadow-2xl p-5">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#000000]/85">
+      <div className="bg-[#000000] border border-[#FFFFFF] rounded-[2px] w-full max-w-md p-6">
         <div className="flex items-start gap-3.5">
-          <div className="p-2.5 rounded-full bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 shrink-0">
-            <AlertTriangle className="w-5 h-5" />
+          <div className="p-2 border border-[#FF5500] text-[#FF5500] rounded-[2px] shrink-0">
+            <AlertTriangle className="w-4 h-4" strokeWidth={1.5} />
           </div>
-          <div className="flex-1">
-            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+          <div className="flex-1 min-w-0">
+            <h3 className="text-base font-bold text-[#FFFFFF]">
               Delete Project Folder?
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-              Are you sure you want to delete <strong className="text-slate-800 dark:text-slate-200">{projectToDelete.name}</strong>?
-              All prompts inside this project folder will also be permanently deleted.
+            <p className="text-sm text-[#E5E5E5] mt-1.5 leading-[1.6]">
+              Are you sure you want to delete{' '}
+              <strong className="text-[#FFFFFF] font-semibold">{projectToDelete.name}</strong>? All
+              prompts inside this folder will be permanently deleted.
             </p>
           </div>
           <button
             onClick={() => setProjectToDelete(null)}
-            className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg"
+            className="p-1 text-[#8C8C8C] hover:text-[#FFFFFF] border border-[#262626] rounded-[2px] cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" strokeWidth={1.5} />
           </button>
         </div>
 
-        <div className="mt-5 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2.5">
+        <div className="mt-6 pt-4 border-t border-[#262626] flex items-center justify-end gap-2.5">
           <button
             type="button"
             onClick={() => setProjectToDelete(null)}
-            className="px-4 py-2 text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
+            className="px-4 py-2 text-xs font-medium text-[#8C8C8C] hover:text-[#FFFFFF] cursor-pointer"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={handleDelete}
-            className="px-4 py-2 text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white rounded-lg shadow-xs flex items-center gap-1.5 cursor-pointer"
+            className="px-4 py-2 text-xs font-semibold bg-[#FF5500] hover:bg-[#FFFFFF] text-[#FFFFFF] hover:text-[#000000] rounded-[2px] flex items-center gap-1.5 transition-colors duration-150 cursor-pointer"
           >
-            <Trash2 className="w-3.5 h-3.5" />
+            <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
             <span>Delete Permanently</span>
           </button>
         </div>

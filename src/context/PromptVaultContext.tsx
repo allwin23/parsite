@@ -79,29 +79,17 @@ export const PromptVaultProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [editingProject, setEditingProject] = useState<Project | 'new' | null>(null);
   const [projectToDelete, setProjectToDelete] = useState<Project | null>(null);
 
-  // Dark mode state
-  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
-    if (typeof window !== 'undefined') {
-      const stored = localStorage.getItem('promptvault_theme');
-      if (stored) return stored === 'dark';
-      return window.matchMedia('(prefers-color-scheme: dark)').matches;
-    }
-    return false;
-  });
+  // Theme state locked to Pitch-Black Swiss Minimalist canvas
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(true);
 
   useEffect(() => {
     const root = document.documentElement;
-    if (isDarkMode) {
-      root.classList.add('dark');
-      localStorage.setItem('promptvault_theme', 'dark');
-    } else {
-      root.classList.remove('dark');
-      localStorage.setItem('promptvault_theme', 'light');
-    }
+    root.classList.add('dark');
+    localStorage.setItem('promptvault_theme', 'dark');
   }, [isDarkMode]);
 
   const toggleDarkMode = useCallback(() => {
-    setIsDarkMode((prev) => !prev);
+    setIsDarkMode(true);
   }, []);
 
   const showToast = useCallback((message: string, type: 'success' | 'info' | 'error' = 'success') => {

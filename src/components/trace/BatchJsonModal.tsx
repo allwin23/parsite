@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { X, Sparkles, Check, AlertCircle, Upload, Code2 } from 'lucide-react';
+import { X, Check, AlertCircle, Upload, Code2 } from 'lucide-react';
 import { useTraceAssist } from '../../context/TraceAssistContext';
 import { getTodayDateLabel } from '../../lib/traceApi';
 import type { BatchTaskItem } from '../../types/database';
@@ -23,10 +23,14 @@ export const BatchJsonModal: React.FC = () => {
   const [jsonInput, setJsonInput] = useState<string>(() => {
     return JSON.stringify(
       {
-        'fix-auth-race': 'Investigate why token refresh fails when multiple concurrent requests trigger 401.',
-        'add-redis-cache': 'Implement distributed cache around session validation queries with 5min TTL.',
-        'optimize-vector-indexing': 'Refactor pgvector HNSW index parameters for higher query throughput under load.',
-        'docker-rootless-harden': 'Update Dockerfile to run as non-root user nodejs with clean dumb-init.',
+        'fix-auth-race':
+          'Investigate why token refresh fails when multiple concurrent requests trigger 401.',
+        'add-redis-cache':
+          'Implement distributed cache around session validation queries with 5min TTL.',
+        'optimize-vector-indexing':
+          'Refactor pgvector HNSW index parameters for higher query throughput under load.',
+        'docker-rootless-harden':
+          'Update Dockerfile to run as non-root user nodejs with clean dumb-init.',
       },
       null,
       2
@@ -37,9 +41,12 @@ export const BatchJsonModal: React.FC = () => {
     setJsonInput(
       JSON.stringify(
         {
-          'fix-auth-race': 'Investigate why token refresh fails when multiple concurrent requests trigger 401.',
-          'add-redis-cache': 'Implement distributed cache around session validation queries with 5min TTL.',
-          'optimize-vector-indexing': 'Refactor pgvector HNSW index parameters for higher query throughput under load.',
+          'fix-auth-race':
+            'Investigate why token refresh fails when multiple concurrent requests trigger 401.',
+          'add-redis-cache':
+            'Implement distributed cache around session validation queries with 5min TTL.',
+          'optimize-vector-indexing':
+            'Refactor pgvector HNSW index parameters for higher query throughput under load.',
         },
         null,
         2
@@ -53,15 +60,18 @@ export const BatchJsonModal: React.FC = () => {
         [
           {
             task_name: 'fix-auth-race',
-            prompt: 'Investigate why token refresh fails when multiple concurrent requests trigger 401.',
+            prompt:
+              'Investigate why token refresh fails when multiple concurrent requests trigger 401.',
           },
           {
             task_name: 'add-redis-cache',
-            prompt: 'Implement distributed cache around session validation queries with 5min TTL.',
+            prompt:
+              'Implement distributed cache around session validation queries with 5min TTL.',
           },
           {
             task_name: 'optimize-vector-indexing',
-            prompt: 'Refactor pgvector HNSW index parameters for higher query throughput under load.',
+            prompt:
+              'Refactor pgvector HNSW index parameters for higher query throughput under load.',
           },
         ],
         null,
@@ -70,7 +80,10 @@ export const BatchJsonModal: React.FC = () => {
     );
   };
 
-  const { parsedTasks, error } = useMemo<{ parsedTasks: BatchTaskItem[]; error: string | null }>(() => {
+  const { parsedTasks, error } = useMemo<{
+    parsedTasks: BatchTaskItem[];
+    error: string | null;
+  }>(() => {
     if (!jsonInput.trim()) {
       return { parsedTasks: [], error: null };
     }
@@ -79,13 +92,13 @@ export const BatchJsonModal: React.FC = () => {
       const parsed = JSON.parse(jsonInput);
       const results: BatchTaskItem[] = [];
 
-      // Format 1: Array of objects [{ task_name, prompt }]
       if (Array.isArray(parsed)) {
         for (const item of parsed) {
           if (typeof item === 'object' && item !== null) {
             const taskName =
               item.task_name || item.name || item.task || item.id || `task-${results.length + 1}`;
-            const prompt = item.prompt || item.initial_prompt || item.content || item.description || '';
+            const prompt =
+              item.prompt || item.initial_prompt || item.content || item.description || '';
             if (prompt) {
               results.push({
                 task_name: String(taskName),
@@ -94,9 +107,7 @@ export const BatchJsonModal: React.FC = () => {
             }
           }
         }
-      }
-      // Format 2: Key-value dictionary { "task_name": "prompt text" }
-      else if (typeof parsed === 'object' && parsed !== null) {
+      } else if (typeof parsed === 'object' && parsed !== null) {
         for (const [key, value] of Object.entries(parsed)) {
           if (typeof value === 'string') {
             results.push({
@@ -104,7 +115,10 @@ export const BatchJsonModal: React.FC = () => {
               prompt: value,
             });
           } else if (typeof value === 'object' && value !== null) {
-            const prompt = (value as Record<string, unknown>).prompt || (value as Record<string, unknown>).initial_prompt || '';
+            const prompt =
+              (value as Record<string, unknown>).prompt ||
+              (value as Record<string, unknown>).initial_prompt ||
+              '';
             if (prompt) {
               results.push({
                 task_name: key,
@@ -118,13 +132,14 @@ export const BatchJsonModal: React.FC = () => {
       if (results.length === 0) {
         return {
           parsedTasks: [],
-          error: 'JSON parsed but no valid tasks found. Use { "task-name": "prompt text" } or [{ "task_name": "...", "prompt": "..." }].',
+          error:
+            'JSON parsed with zero valid tasks. Use { "task-name": "prompt" } or [{ "task_name": "...", "prompt": "..." }].',
         };
       }
 
       return { parsedTasks: results, error: null };
     } catch (err) {
-      return { parsedTasks: [], error: 'Invalid JSON format: ' + (err as Error).message };
+      return { parsedTasks: [], error: 'Invalid JSON: ' + (err as Error).message };
     }
   }, [jsonInput]);
 
@@ -150,134 +165,126 @@ export const BatchJsonModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#000000]/85">
+      <div className="bg-[#000000] border border-[#FFFFFF] rounded-[2px] w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-blue-600 text-white">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base">
-                Bulk JSON Session Launcher
+        <div className="px-6 py-4 border-b border-[#262626] bg-[#0A0A0A] flex items-center justify-between">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-xs font-semibold text-[#FF5500]">Batch</span>
+              <h3 className="font-bold text-[#FFFFFF] text-base">
+                JSON Session Launcher
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Launch 30–50 CLI trace tasks into existing or new custom folders with concurrency pool
-              </p>
             </div>
+            <p className="text-xs text-[#8C8C8C] mt-0.5">
+              Queue 30–50 CLI trace tasks into an existing or new folder
+            </p>
           </div>
 
           <button
             onClick={() => setIsBatchModalOpen(false)}
-            className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="p-1.5 text-[#8C8C8C] hover:text-[#FFFFFF] border border-[#262626] hover:border-[#FFFFFF] rounded-[2px] cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" strokeWidth={1.5} />
           </button>
         </div>
 
         {/* Body */}
-        <form onSubmit={handleSubmit} className="p-5 flex-1 overflow-y-auto space-y-4">
+        <form onSubmit={handleSubmit} className="p-6 flex-1 overflow-y-auto space-y-5">
           {/* Destination Folder Selector */}
-          <div className="p-3 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl space-y-2">
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+          <div className="p-4 bg-[#0A0A0A] border border-[#262626] rounded-[2px] space-y-3">
+            <label className="block text-xs font-medium text-[#8C8C8C]">
               Target Folder
             </label>
 
             <div className="flex flex-wrap items-center gap-3 text-xs">
-              <label className="flex items-center gap-1.5 cursor-pointer">
+              <label className="flex items-center gap-1.5 cursor-pointer text-[#FFFFFF]">
                 <input
                   type="radio"
                   name="destMode"
                   checked={destinationMode === 'existing'}
                   onChange={() => setDestinationMode('existing')}
-                  className="text-blue-600"
+                  className="accent-[#FF5500]"
                 />
-                <span className="font-medium text-slate-800 dark:text-slate-200">
-                  Existing Folder:
-                </span>
+                <span>Existing:</span>
               </label>
 
               <select
                 disabled={destinationMode !== 'existing'}
                 value={selectedDayId}
                 onChange={(e) => setSelectedDayId(e.target.value)}
-                className="px-2.5 py-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md disabled:opacity-50 text-xs"
+                className="px-2.5 py-1.5 bg-[#000000] border border-[#262626] rounded-[2px] text-[#FFFFFF] disabled:opacity-40 text-xs"
               >
                 {days.map((d) => (
                   <option key={d.id} value={d.id}>
-                    {d.day_label} ({d.session_count || 0} sessions)
+                    {d.day_label} ({d.session_count || 0})
                   </option>
                 ))}
               </select>
 
-              <span className="text-slate-300 dark:text-slate-600">|</span>
+              <span className="text-[#262626]">|</span>
 
-              <label className="flex items-center gap-1.5 cursor-pointer">
+              <label className="flex items-center gap-1.5 cursor-pointer text-[#FFFFFF]">
                 <input
                   type="radio"
                   name="destMode"
                   checked={destinationMode === 'new'}
                   onChange={() => setDestinationMode('new')}
-                  className="text-blue-600"
+                  className="accent-[#FF5500]"
                 />
-                <span className="font-medium text-slate-800 dark:text-slate-200">
-                  + Create New Folder:
-                </span>
+                <span>+ New Folder:</span>
               </label>
 
               {destinationMode === 'new' && (
                 <input
                   type="text"
                   required={destinationMode === 'new'}
-                  placeholder="e.g. Sprint-24, 2026-11-26, Evals-Run-1"
+                  placeholder="e.g. Sprint-24, Evals-Run-1"
                   value={newFolderName}
                   onChange={(e) => setNewFolderName(e.target.value)}
-                  className="px-2.5 py-1 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md flex-1 min-w-[140px]"
+                  className="px-2.5 py-1.5 text-xs bg-[#000000] border border-[#262626] rounded-[2px] text-[#FFFFFF] flex-1 min-w-[140px] focus:outline-none focus:border-[#14B8A6]"
                 />
               )}
             </div>
 
             {destinationMode === 'new' && (
-              <div className="pt-2 border-t border-slate-200 dark:border-slate-700/80 space-y-1">
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="font-semibold text-slate-700 dark:text-slate-300">
-                    System Instruction for New Folder (Optional)
-                  </span>
-                  <span className="text-slate-400">Leave blank to use Global Default</span>
+              <div className="pt-3 border-t border-[#262626] space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-[#FFFFFF] font-medium">System Instruction (Optional)</span>
+                  <span className="text-[#8C8C8C]">Blank uses Global Default</span>
                 </div>
                 <textarea
                   rows={2}
-                  placeholder="Leave empty to inherit standard CLI Trace prompt generator, or specify custom steering instructions..."
+                  placeholder="Optional custom steering instructions..."
                   value={customSystemPrompt}
                   onChange={(e) => setCustomSystemPrompt(e.target.value)}
-                  className="w-full px-2.5 py-1.5 text-xs font-mono bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
+                  className="w-full px-3 py-2 text-[13px] bg-[#000000] border border-[#262626] rounded-[2px] text-[#E5E5E5] placeholder:text-[#8C8C8C] focus:outline-none focus:border-[#14B8A6]"
                 />
               </div>
             )}
           </div>
 
           <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-                <Code2 className="w-3.5 h-3.5 text-blue-500" />
-                Paste JSON (Dict or Array)
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-xs font-medium text-[#8C8C8C] flex items-center gap-1.5">
+                <Code2 className="w-3.5 h-3.5 text-[#14B8A6]" strokeWidth={1.5} />
+                <span>Paste JSON (Dict or Array)</span>
               </label>
 
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] text-slate-400">Sample formats:</span>
+              <div className="flex items-center gap-2 text-xs">
+                <span className="text-[#8C8C8C]">Samples:</span>
                 <button
                   type="button"
                   onClick={loadDictSample}
-                  className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+                  className="text-[#14B8A6] hover:underline cursor-pointer"
                 >
                   Key-Value Dict
                 </button>
-                <span className="text-slate-300 dark:text-slate-600">·</span>
+                <span className="text-[#262626]">·</span>
                 <button
                   type="button"
                   onClick={loadArraySample}
-                  className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+                  className="text-[#14B8A6] hover:underline cursor-pointer"
                 >
                   Array of Tasks
                 </button>
@@ -286,51 +293,56 @@ export const BatchJsonModal: React.FC = () => {
 
             <textarea
               required
-              rows={12}
+              rows={11}
               value={jsonInput}
               onChange={(e) => setJsonInput(e.target.value)}
               placeholder='{
   "task-1": "Implement user auth...",
-  "task-2": "Fix memory leak in websocket server..."
+  "task-2": "Fix memory leak..."
 }'
-              className="w-full p-3 font-mono text-xs bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-blue-500 focus:border-transparent leading-relaxed"
+              className="w-full p-4 font-mono text-xs bg-[#0A0A0A] border border-[#262626] rounded-[2px] text-[#E5E5E5] focus:outline-none focus:border-[#14B8A6] leading-[1.6]"
             />
           </div>
 
-          {/* Validation Status Preview */}
+          {/* Validation Status */}
           {error ? (
-            <div className="flex items-center gap-2 p-3 rounded-lg bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300">
-              <AlertCircle className="w-4 h-4 shrink-0" />
+            <div className="flex items-center gap-2.5 p-3.5 rounded-[2px] bg-[#0A0A0A] border border-[#FF5500] text-xs text-[#FF5500]">
+              <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.5} />
               <span>{error}</span>
             </div>
           ) : (
-            <div className="flex items-center justify-between p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-800 dark:text-emerald-300 font-medium">
+            <div className="flex items-center justify-between p-3.5 rounded-[2px] bg-[#0A0A0A] border border-[#262626] text-xs text-[#E5E5E5]">
               <div className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                <Check className="w-4 h-4 text-[#14B8A6]" strokeWidth={2} />
                 <span>
-                  Detected <strong>{parsedTasks.length}</strong> tasks — Ready to launch into{' '}
-                  <strong>{activeDay?.day_label}</strong>
+                  Detected <strong className="text-[#FFFFFF]">{parsedTasks.length}</strong> tasks —
+                  ready for{' '}
+                  <strong className="text-[#FFFFFF]">
+                    {destinationMode === 'new'
+                      ? newFolderName.trim() || getTodayDateLabel()
+                      : activeDay?.day_label}
+                  </strong>
                 </span>
               </div>
-              <span className="text-[11px] font-mono opacity-80">5-Worker Pool</span>
+              <span className="text-[11px] font-mono text-[#8C8C8C]">5-worker pool</span>
             </div>
           )}
 
           {/* Footer actions */}
-          <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2.5">
+          <div className="pt-4 border-t border-[#262626] flex items-center justify-end gap-2.5">
             <button
               type="button"
               onClick={() => setIsBatchModalOpen(false)}
-              className="px-4 py-2 text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
+              className="px-4 py-2 text-xs font-medium text-[#8C8C8C] hover:text-[#FFFFFF] cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={parsedTasks.length === 0 || Boolean(error)}
-              className="inline-flex items-center gap-1.5 px-5 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-lg shadow-xs hover:shadow-sm transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-5 py-2 text-xs font-semibold bg-[#FFFFFF] hover:bg-[#FF5500] text-[#000000] hover:text-[#FFFFFF] disabled:opacity-40 rounded-[2px] transition-colors duration-150 cursor-pointer"
             >
-              <Upload className="w-4 h-4" />
+              <Upload className="w-3.5 h-3.5" strokeWidth={1.5} />
               <span>Launch {parsedTasks.length} Sessions</span>
             </button>
           </div>

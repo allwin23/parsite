@@ -7,10 +7,7 @@ import {
   MoreVertical,
   Pencil,
   Trash2,
-  Moon,
-  Sun,
   X,
-  Sparkles,
 } from 'lucide-react';
 import { usePromptVault } from '../context/PromptVaultContext';
 import type { Project } from '../types/database';
@@ -24,8 +21,6 @@ export const Sidebar: React.FC = () => {
     setActiveView,
     openProjectModal,
     setProjectToDelete,
-    isDarkMode,
-    toggleDarkMode,
     isMobileSidebarOpen,
     setIsMobileSidebarOpen,
   } = usePromptVault();
@@ -57,91 +52,97 @@ export const Sidebar: React.FC = () => {
       {/* Mobile Backdrop */}
       {isMobileSidebarOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/40 backdrop-blur-xs lg:hidden"
+          className="fixed inset-0 z-40 bg-[#000000]/80 lg:hidden"
           onClick={() => setIsMobileSidebarOpen(false)}
         />
       )}
 
-      {/* Sidebar container */}
+      {/* Sidebar Container */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col transition-transform duration-200 ease-in-out lg:static lg:translate-x-0 shrink-0 ${
+        className={`fixed inset-y-0 left-0 z-40 w-64 bg-[#000000] border-r border-[#262626] flex flex-col transition-transform duration-150 ease-out lg:static lg:translate-x-0 shrink-0 ${
           isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        {/* App Title & Header */}
-        <div className="h-16 px-4 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shadow-xs">
-              <Sparkles className="w-4 h-4" />
-            </div>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <span className="font-bold text-slate-900 dark:text-slate-100 text-base tracking-tight">
-                  PromptVault
-                </span>
-                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 font-medium">
-                  v1.0
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-400 dark:text-slate-500 leading-none">
-                AI Prompt Engineering
-              </p>
-            </div>
+        {/* Directory Header */}
+        <div className="px-5 py-4 flex items-center justify-between border-b border-[#262626]">
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-xs font-semibold text-[#FF5500]">01</span>
+            <span className="text-xs font-semibold text-[#FFFFFF] tracking-tight">
+              Library
+            </span>
           </div>
 
           <button
             onClick={() => setIsMobileSidebarOpen(false)}
-            className="lg:hidden p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg"
+            className="lg:hidden p-1 text-[#8C8C8C] hover:text-[#FFFFFF] border border-[#262626] rounded-[2px]"
+            aria-label="Close sidebar"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" strokeWidth={1.5} />
           </button>
         </div>
 
-        {/* Action Button: New Project */}
-        <div className="p-3">
+        {/* New Project Action */}
+        <div className="p-4 border-b border-[#262626]">
           <button
             onClick={() => openProjectModal('new')}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700/80 text-slate-700 dark:text-slate-200 transition-colors border border-dashed border-slate-300 dark:border-slate-700 cursor-pointer"
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium rounded-[2px] bg-[#000000] hover:bg-[#0A0A0A] text-[#FFFFFF] border border-[#262626] hover:border-[#14B8A6] transition-colors duration-150 ease-out cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-3.5 h-3.5" strokeWidth={1.5} />
             <span>New Project Folder</span>
           </button>
         </div>
 
-        {/* Navigation list */}
-        <div className="flex-1 overflow-y-auto px-3 py-1 space-y-6">
+        {/* Navigation List */}
+        <div className="flex-1 overflow-y-auto px-4 py-5 space-y-7">
           {/* Global Views */}
           <div className="space-y-1">
+            <div className="px-2 pb-1.5">
+              <span className="text-[11px] font-medium text-[#8C8C8C]">
+                Views
+              </span>
+            </div>
+
             <button
               onClick={() => setActiveView('all')}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-[2px] text-[13px] font-medium transition-colors duration-150 ease-out cursor-pointer border ${
                 activeView === 'all'
-                  ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300'
-                  : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60'
+                  ? 'bg-[#FFFFFF] text-[#000000] border-[#FFFFFF] font-semibold'
+                  : 'bg-transparent text-[#E5E5E5] border-transparent hover:bg-[#0A0A0A] hover:border-[#262626]'
               }`}
             >
               <div className="flex items-center gap-2.5">
-                <Layers className="w-4 h-4 text-blue-500" />
+                <Layers
+                  className={`w-4 h-4 ${activeView === 'all' ? 'text-[#000000]' : 'text-[#8C8C8C]'}`}
+                  strokeWidth={1.5}
+                />
                 <span>All Prompts</span>
               </div>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 font-mono text-slate-600 dark:text-slate-400">
+              <span
+                className={`text-xs font-mono ${
+                  activeView === 'all' ? 'text-[#000000]' : 'text-[#8C8C8C]'
+                }`}
+              >
                 {totalPromptsCount}
               </span>
             </button>
 
             <button
               onClick={() => setActiveView('favorites')}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-[2px] text-[13px] font-medium transition-colors duration-150 ease-out cursor-pointer border ${
                 activeView === 'favorites'
-                  ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
-                  : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60'
+                  ? 'bg-[#FFFFFF] text-[#000000] border-[#FFFFFF] font-semibold'
+                  : 'bg-transparent text-[#E5E5E5] border-transparent hover:bg-[#0A0A0A] hover:border-[#262626]'
               }`}
             >
               <div className="flex items-center gap-2.5">
-                <Star className="w-4 h-4 text-amber-500 fill-amber-500/20" />
+                <Star className="w-4 h-4 text-[#FF5500]" strokeWidth={1.5} />
                 <span>Favorites</span>
               </div>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 font-mono text-slate-600 dark:text-slate-400">
+              <span
+                className={`text-xs font-mono ${
+                  activeView === 'favorites' ? 'text-[#000000]' : 'text-[#8C8C8C]'
+                }`}
+              >
                 {favoritesCount}
               </span>
             </button>
@@ -149,19 +150,22 @@ export const Sidebar: React.FC = () => {
 
           {/* Project Folders */}
           <div>
-            <div className="px-3 pb-2 flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-                Projects ({projects.length})
+            <div className="px-2 pb-2 flex items-center justify-between border-b border-[#262626] mb-2">
+              <span className="text-[11px] font-medium text-[#8C8C8C]">
+                Projects
+              </span>
+              <span className="text-[11px] font-mono text-[#8C8C8C]">
+                {projects.length}
               </span>
             </div>
 
             <div className="space-y-1">
               {projects.length === 0 ? (
-                <div className="px-3 py-4 text-center text-xs text-slate-400 dark:text-slate-500 italic">
-                  No projects yet. Click "+ New Project" above.
+                <div className="px-2 py-4 text-xs text-[#8C8C8C]">
+                  No project folders yet.
                 </div>
               ) : (
-                projects.map((project) => {
+                projects.map((project, idx) => {
                   const isActive = activeView === 'project' && selectedProjectId === project.id;
                   const isMenuOpen = activeMenuId === project.id;
 
@@ -175,50 +179,76 @@ export const Sidebar: React.FC = () => {
                     >
                       <button
                         onClick={() => setActiveView('project', project.id)}
-                        className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition-colors text-left cursor-pointer ${
+                        className={`w-full flex items-center justify-between px-3 py-2 rounded-[2px] text-[13px] font-medium transition-colors duration-150 ease-out text-left cursor-pointer border ${
                           isActive
-                            ? 'bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-100 font-semibold'
-                            : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                            ? 'bg-[#FFFFFF] text-[#000000] border-[#FFFFFF] font-semibold'
+                            : 'bg-transparent text-[#E5E5E5] border-transparent hover:bg-[#0A0A0A] hover:border-[#262626]'
                         }`}
                       >
                         <div className="flex items-center gap-2.5 min-w-0 pr-2">
                           <span
-                            className="w-2.5 h-2.5 rounded-full shrink-0 shadow-xs"
-                            style={{ backgroundColor: project.color || '#3b82f6' }}
+                            className="w-1.5 h-1.5 shrink-0"
+                            style={{ backgroundColor: project.color || '#14B8A6' }}
                           />
-                          <Folder className="w-4 h-4 shrink-0 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-300" />
+                          <Folder
+                            className={`w-3.5 h-3.5 shrink-0 ${
+                              isActive ? 'text-[#000000]' : 'text-[#8C8C8C]'
+                            }`}
+                            strokeWidth={1.5}
+                          />
                           <span className="truncate">{project.name}</span>
                         </div>
 
                         <div className="flex items-center gap-1 shrink-0">
-                          <span className="text-xs px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 font-mono text-slate-500 dark:text-slate-400">
+                          <span
+                            className={`text-xs font-mono ${
+                              isActive ? 'text-[#000000]' : 'text-[#8C8C8C]'
+                            }`}
+                          >
                             {project.prompt_count ?? 0}
                           </span>
 
-                          <button
+                          <span
+                            role="button"
+                            tabIndex={0}
                             onClick={(e) => handleProjectMenuToggle(e, project.id)}
-                            className="opacity-0 group-hover:opacity-100 p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded transition-opacity"
-                            title="Project options"
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                handleProjectMenuToggle(
+                                  e as unknown as React.MouseEvent,
+                                  project.id
+                                );
+                              }
+                            }}
+                            className={`opacity-0 group-hover:opacity-100 p-0.5 rounded-[2px] transition-opacity duration-150 ${
+                              isActive
+                                ? 'text-[#000000] hover:bg-[#000000]/10'
+                                : 'text-[#8C8C8C] hover:text-[#FFFFFF]'
+                            }`}
+                            title={`Project ${idx + 1} options`}
                           >
-                            <MoreVertical className="w-3.5 h-3.5 text-slate-500" />
-                          </button>
+                            <MoreVertical className="w-3.5 h-3.5" strokeWidth={1.5} />
+                          </span>
                         </div>
                       </button>
 
                       {/* Dropdown Menu */}
                       {isMenuOpen && (
-                        <div className="absolute right-2 top-8 z-30 w-36 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg shadow-lg py-1 text-xs">
+                        <div className="absolute right-2 top-8 z-30 w-36 bg-[#0A0A0A] border border-[#FFFFFF] rounded-[2px] py-1 text-xs">
                           <button
                             onClick={(e) => handleEditProject(e, project)}
-                            className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300"
+                            className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-[#000000] text-[#FFFFFF] cursor-pointer"
                           >
-                            <Pencil className="w-3.5 h-3.5" /> Edit Folder
+                            <Pencil className="w-3.5 h-3.5" strokeWidth={1.5} />
+                            <span>Edit Folder</span>
                           </button>
                           <button
                             onClick={(e) => handleDeleteClick(e, project)}
-                            className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-rose-600 dark:text-rose-400"
+                            className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-[#FF5500] hover:text-[#FFFFFF] text-[#FF5500] cursor-pointer"
                           >
-                            <Trash2 className="w-3.5 h-3.5" /> Delete
+                            <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
+                            <span>Delete</span>
                           </button>
                         </div>
                       )}
@@ -230,25 +260,10 @@ export const Sidebar: React.FC = () => {
           </div>
         </div>
 
-        {/* Footer: Theme Toggle & Info */}
-        <div className="p-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-          <button
-            onClick={toggleDarkMode}
-            className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer text-slate-700 dark:text-slate-300"
-          >
-            {isDarkMode ? (
-              <>
-                <Sun className="w-4 h-4 text-amber-400" />
-                <span>Light Mode</span>
-              </>
-            ) : (
-              <>
-                <Moon className="w-4 h-4 text-slate-600" />
-                <span>Dark Mode</span>
-              </>
-            )}
-          </button>
-          <span className="font-mono text-[11px] text-slate-400">Ctrl+K search</span>
+        {/* Footer: Keyboard Shortcut */}
+        <div className="px-5 py-3 border-t border-[#262626] flex items-center justify-between text-xs text-[#8C8C8C]">
+          <span>Quick search</span>
+          <span className="font-mono text-[11px]">⌘K</span>
         </div>
       </aside>
     </>

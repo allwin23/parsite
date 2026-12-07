@@ -1,5 +1,5 @@
 import React from 'react';
-import { Plus, Search, Sparkles } from 'lucide-react';
+import { Plus, Search, Terminal } from 'lucide-react';
 import { usePromptVault } from '../context/PromptVaultContext';
 
 export const EmptyState: React.FC = () => {
@@ -17,55 +17,62 @@ export const EmptyState: React.FC = () => {
 
   if (isFiltering) {
     return (
-      <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
-        <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 mb-4">
-          <Search className="w-6 h-6" />
+      <div className="py-16">
+        <div className="border border-[#262626] bg-[#000000] p-8 sm:p-10 max-w-xl">
+          <div className="flex items-center gap-2 mb-3 text-xs font-medium text-[#FF5500]">
+            <Search className="w-4 h-4" strokeWidth={1.5} />
+            <span>No matching results</span>
+          </div>
+          <h3 className="text-xl font-bold text-[#FFFFFF] tracking-[-0.025em] mb-2">
+            No matching prompts found
+          </h3>
+          <p className="text-sm text-[#E5E5E5] leading-[1.65] max-w-[65ch] mb-6">
+            Nothing matched &ldquo;{searchQuery}&rdquo;
+            {selectedTag ? ` with tag ${selectedTag}` : ''}.
+          </p>
+          <button
+            onClick={() => {
+              setSearchQuery('');
+              setSelectedTag(null);
+            }}
+            className="px-4 py-2 text-xs font-semibold rounded-[2px] bg-[#FFFFFF] text-[#000000] hover:bg-[#FF5500] hover:text-[#FFFFFF] transition-colors duration-150 ease-out cursor-pointer"
+          >
+            Clear Filters
+          </button>
         </div>
-        <h3 className="text-base font-semibold text-slate-800 dark:text-slate-200">
-          No matching prompts found
-        </h3>
-        <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mt-1 mb-4">
-          No prompts matched your search query "{searchQuery}" {selectedTag ? `with tag #${selectedTag}` : ''}.
-        </p>
-        <button
-          onClick={() => {
-            setSearchQuery('');
-            setSelectedTag(null);
-          }}
-          className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
-        >
-          Clear filters
-        </button>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col items-center justify-center py-20 px-4 text-center">
-      <div className="w-14 h-14 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-4 shadow-xs">
-        <Sparkles className="w-7 h-7" />
+    <div className="py-16">
+      <div className="border border-[#262626] bg-[#000000] p-8 sm:p-10 max-w-xl">
+        <div className="flex items-center gap-2 mb-3 text-xs font-medium text-[#FF5500]">
+          <Terminal className="w-4 h-4" strokeWidth={1.5} />
+          <span>Empty view</span>
+        </div>
+        <h3 className="text-2xl font-bold text-[#FFFFFF] tracking-[-0.025em] mb-3">
+          {activeView === 'favorites'
+            ? 'No favorite prompts yet'
+            : activeProject
+            ? `No prompts in ${activeProject.name}`
+            : 'Your prompt library is empty'}
+        </h3>
+        <p className="text-sm text-[#E5E5E5] leading-[1.65] max-w-[65ch] mb-6">
+          {activeView === 'favorites'
+            ? 'Click the star icon on any prompt card to keep it handy here.'
+            : 'Save reusable system prompts, debugging checklists, and everyday templates organized by project.'}
+        </p>
+        {activeView !== 'favorites' && (
+          <button
+            onClick={() => openPromptModal('new')}
+            className="inline-flex items-center gap-2 px-4 py-2.5 text-[13px] font-semibold bg-[#FFFFFF] text-[#000000] hover:bg-[#FF5500] hover:text-[#FFFFFF] rounded-[2px] transition-colors duration-150 ease-out cursor-pointer"
+          >
+            <Plus className="w-4 h-4" strokeWidth={2} />
+            <span>Create First Prompt</span>
+          </button>
+        )}
       </div>
-      <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-        {activeView === 'favorites'
-          ? 'No favorite prompts yet'
-          : activeProject
-          ? `No prompts in ${activeProject.name}`
-          : 'Your prompt library is empty'}
-      </h3>
-      <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mt-1.5 mb-5 leading-relaxed">
-        {activeView === 'favorites'
-          ? 'Star prompts by clicking the star icon on any card to access them quickly from here.'
-          : 'Start building your engineering prompt knowledge base. Save debugging guides, code review checklists, and architecture system prompts.'}
-      </p>
-      {activeView !== 'favorites' && (
-        <button
-          onClick={() => openPromptModal('new')}
-          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg shadow-xs hover:shadow-sm transition-all cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Create First Prompt</span>
-        </button>
-      )}
     </div>
   );
 };

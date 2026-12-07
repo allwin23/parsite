@@ -1,11 +1,8 @@
 import React, { useState } from 'react';
 import {
-  Calendar,
   Trash2,
   Plus,
   Search,
-  Zap,
-  Sparkles,
   Settings,
   FolderPlus,
   FileJson,
@@ -67,13 +64,13 @@ export const DaySidebar: React.FC = () => {
     setTimeout(() => setCopiedJson(false), 1500);
   };
 
-  const handleDeleteDayClick = (e: React.MouseEvent, dayId: string) => {
-    e.stopPropagation();
-    if (confirmDeleteDayId === dayId) {
-      deleteDay(dayId);
+  const handleDeleteActiveDay = () => {
+    if (!activeDayId) return;
+    if (confirmDeleteDayId === activeDayId) {
+      deleteDay(activeDayId);
       setConfirmDeleteDayId(null);
     } else {
-      setConfirmDeleteDayId(dayId);
+      setConfirmDeleteDayId(activeDayId);
     }
   };
 
@@ -87,371 +84,371 @@ export const DaySidebar: React.FC = () => {
   };
 
   const getStatusBadge = (status: TraceSessionStatus) => {
-    switch (status) {
-      case 'warming':
-        return (
-          <span className="flex items-center gap-1 text-[10px] font-mono font-medium text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 px-1.5 py-0.5 rounded">
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-            warming
-          </span>
-        );
-      case 'ready':
-        return (
-          <span className="flex items-center gap-1 text-[10px] font-mono font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-            ready
-          </span>
-        );
-      case 'active':
-        return (
-          <span className="flex items-center gap-1 text-[10px] font-mono font-medium text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-1.5 py-0.5 rounded">
-            <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
-            active
-          </span>
-        );
-      case 'completed':
-        return (
-          <span className="flex items-center gap-1 text-[10px] font-mono font-medium text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">
-            <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-            done
-          </span>
-        );
-    }
+    const dotColor =
+      status === 'warming'
+        ? 'bg-[#FF5500]'
+        : status === 'ready'
+        ? 'bg-[#FFFFFF]'
+        : status === 'active'
+        ? 'bg-[#14B8A6]'
+        : 'bg-[#8C8C8C]';
+
+    const label =
+      status === 'completed'
+        ? 'Done'
+        : status.charAt(0).toUpperCase() + status.slice(1);
+
+    return (
+      <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#E5E5E5] border border-[#262626] px-2 py-0.5 rounded-[2px]">
+        <span className={`w-1.5 h-1.5 ${dotColor}`} />
+        <span>{label}</span>
+      </span>
+    );
   };
 
+  const isConfirmingDelete = Boolean(activeDayId && confirmDeleteDayId === activeDayId);
+
   return (
-    <div className="w-80 shrink-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col h-full overflow-hidden">
-      {/* Top Action Bar */}
-      <div className="p-3.5 border-b border-slate-200 dark:border-slate-800 space-y-2.5">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-blue-600 text-white shadow-xs">
-              <Zap className="w-4 h-4" />
-            </div>
-            <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100">
-                Trace Sessions
-              </span>
-              <p className="text-[11px] text-slate-400 dark:text-slate-500">
-                High-Volume CLI Runs
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              onClick={() => setIsSettingsModalOpen(true)}
-              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-              title="Gemini Settings & API Key"
-            >
-              <Settings className="w-3.5 h-3.5" />
-            </button>
-            <button
-              onClick={() => setIsBatchModalOpen(true)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-xs hover:shadow-sm transition-all cursor-pointer"
-              title="Launch batch of 30-50 CLI trace tasks from JSON"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>+ Batch JSON</span>
-            </button>
-          </div>
+    <aside className="w-80 shrink-0 bg-[#000000] border-r border-[#262626] flex flex-col h-full overflow-hidden">
+      {/* 1. Clean Top Header */}
+      <div className="px-4 py-3.5 border-b border-[#262626] flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="font-mono text-xs font-semibold text-[#FF5500]">01</span>
+          <h2 className="text-sm font-semibold text-[#FFFFFF] truncate">
+            Trace Sessions
+          </h2>
         </div>
 
-        {/* Batch Progress Bar if active */}
-        {batchProgress.active && (
-          <div className="p-2.5 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60 rounded-lg">
-            <div className="flex items-center justify-between text-[11px] text-blue-700 dark:text-blue-300 font-medium mb-1">
-              <span>Warming Batch ({batchProgress.completed}/{batchProgress.total})</span>
-              <span>{Math.round((batchProgress.completed / batchProgress.total) * 100)}%</span>
-            </div>
-            <div className="w-full h-1.5 bg-blue-200 dark:bg-blue-900 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-blue-600 transition-all duration-300"
-                style={{ width: `${(batchProgress.completed / batchProgress.total) * 100}%` }}
-              />
-            </div>
-          </div>
-        )}
-
-        {/* Date Selector Row */}
-        <div>
-          <div className="flex items-center justify-between mb-1.5">
-            <label className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-              Folders ({days.length})
-            </label>
-
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setIsProjectPromptModalOpen(true)}
-                className={`text-[11px] flex items-center gap-1 px-1.5 py-0.5 rounded transition-colors cursor-pointer ${
-                  activeDay?.system_prompt
-                    ? 'text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/60 font-semibold'
-                    : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
-                }`}
-                title={`Configure System Instruction for folder "${activeDay?.day_label || 'Current'}" (Currently ${activeDay?.system_prompt ? 'Custom' : 'Global Default'})`}
-              >
-                <Sliders className="w-3 h-3" />
-                <span>{activeDay?.system_prompt ? 'Prompt: Custom' : 'Prompt'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleCopyDayJson}
-                className="text-[11px] text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                title="Copy all tasks in active folder as JSON"
-              >
-                {copiedJson ? (
-                  <>
-                    <Check className="w-3 h-3 text-emerald-500" />
-                    <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Copied JSON!</span>
-                  </>
-                ) : (
-                  <>
-                    <FileJson className="w-3 h-3" />
-                    <span>Export JSON</span>
-                  </>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setIsNewDayOpen(!isNewDayOpen);
-                  if (!isNewDayOpen) setNewDayLabel('');
-                }}
-                className="text-[11px] text-blue-600 dark:text-blue-400 hover:text-blue-700 font-semibold flex items-center gap-0.5 px-1.5 py-0.5 rounded hover:bg-blue-50 dark:hover:bg-blue-950/60 transition-colors cursor-pointer"
-                title="Create a new date folder or custom named folder"
-              >
-                <FolderPlus className="w-3 h-3" />
-                <span>+ Folder</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Inline New Folder Form */}
-          {isNewDayOpen && (
-            <form
-              onSubmit={handleCreateCustomDay}
-              className="p-2 mb-2 bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60 rounded-lg space-y-1.5 animate-in fade-in"
-            >
-              <div className="flex items-center justify-between text-xs font-semibold text-blue-900 dark:text-blue-300">
-                <span>New Folder Name</span>
-                <button
-                  type="button"
-                  onClick={() => setNewDayLabel(getTodayDateLabel())}
-                  className="text-[10px] text-blue-600 hover:underline cursor-pointer"
-                >
-                  Use Today's Date
-                </button>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <input
-                  type="text"
-                  required
-                  autoFocus
-                  placeholder="e.g. 2026-11-26, Sprint-Auth, CLI-Evals"
-                  value={newDayLabel}
-                  onChange={(e) => setNewDayLabel(e.target.value)}
-                  className="flex-1 px-2 py-1 text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md text-slate-900 dark:text-slate-100"
-                />
-                <button
-                  type="submit"
-                  className="px-2.5 py-1 text-xs font-semibold bg-blue-600 text-white rounded-md hover:bg-blue-700 cursor-pointer"
-                >
-                  Create
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsNewDayOpen(false)}
-                  className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </form>
-          )}
-
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-            {days.map((day) => {
-              const isActive = day.id === activeDayId;
-              const isConfirming = confirmDeleteDayId === day.id;
-
-              return (
-                <div
-                  key={day.id}
-                  className={`group relative flex items-center shrink-0 rounded-lg border text-xs font-medium transition-all ${
-                    isActive
-                      ? 'bg-slate-900 text-white border-slate-900 dark:bg-slate-100 dark:text-slate-900 dark:border-slate-100 shadow-xs'
-                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-700/80'
-                  }`}
-                >
-                  <button
-                    onClick={() => {
-                      setActiveDayId(day.id);
-                      setConfirmDeleteDayId(null);
-                    }}
-                    className="px-2.5 py-1.5 flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Calendar className="w-3.5 h-3.5" />
-                    <span>{day.day_label}</span>
-                    {day.system_prompt && (
-                      <span
-                        title="Custom System Instruction configured for this folder"
-                        className="w-1.5 h-1.5 rounded-full bg-purple-500 shrink-0"
-                      />
-                    )}
-                    <span className="text-[10px] px-1 py-0.2 rounded-full bg-black/10 dark:bg-black/20 font-mono">
-                      {day.session_count || 0}
-                    </span>
-                  </button>
-
-                  {/* Wipe Day Folder Button */}
-                  <button
-                    onClick={(e) => handleDeleteDayClick(e, day.id)}
-                    className={`p-1.5 pr-2 transition-colors cursor-pointer ${
-                      isConfirming
-                        ? 'text-rose-500 dark:text-rose-400 animate-pulse font-bold'
-                        : 'text-slate-400 hover:text-rose-600 dark:hover:text-rose-400'
-                    }`}
-                    title={isConfirming ? 'Click again to permanently wipe day' : 'Delete date folder'}
-                  >
-                    {isConfirming ? (
-                      <span className="text-[10px] text-rose-500 font-bold">Wipe?</span>
-                    ) : (
-                      <Trash2 className="w-3.5 h-3.5" />
-                    )}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Quick Search & New Single Session CTA */}
-        <div className="flex items-center gap-1.5">
-          <div className="relative flex-1">
-            <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400 pointer-events-none" />
-            <input
-              type="text"
-              placeholder="Search 50 sessions..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:ring-1 focus:ring-blue-500"
-            />
-          </div>
-
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
-            onClick={() => setIsNewSessionOpen(!isNewSessionOpen)}
-            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
-            title="Create single session manually"
+            type="button"
+            onClick={() => setIsSettingsModalOpen(true)}
+            className="p-2 rounded-[2px] border border-[#262626] text-[#8C8C8C] hover:text-[#FFFFFF] hover:border-[#14B8A6] transition-colors duration-150 cursor-pointer"
+            title="Trace Assist Settings"
+            aria-label="Trace Assist Settings"
           >
-            <Plus className="w-4 h-4" />
+            <Settings className="w-3.5 h-3.5" strokeWidth={1.5} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsBatchModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#FFFFFF] hover:bg-[#FF5500] text-[#000000] hover:text-[#FFFFFF] rounded-[2px] text-xs font-semibold transition-colors duration-150 cursor-pointer"
+            title="Launch batch of CLI trace tasks from JSON"
+          >
+            <Plus className="w-3.5 h-3.5" strokeWidth={2} />
+            <span>Batch JSON</span>
           </button>
         </div>
       </div>
 
-      {/* Manual Single Session Form Popover */}
+      {/* Batch Progress Indicator */}
+      {batchProgress.active && (
+        <div className="px-4 py-3 bg-[#0A0A0A] border-b border-[#262626]">
+          <div className="flex items-center justify-between text-xs text-[#FFFFFF] mb-1.5">
+            <span>
+              Warming ({batchProgress.completed}/{batchProgress.total})
+            </span>
+            <span className="font-mono text-[#FF5500]">
+              {Math.round((batchProgress.completed / batchProgress.total) * 100)}%
+            </span>
+          </div>
+          <div className="w-full h-1 bg-[#262626]">
+            <div
+              className="h-full bg-[#FF5500] transition-all duration-150"
+              style={{ width: `${(batchProgress.completed / batchProgress.total) * 100}%` }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* 2. Folder Selector & Actions */}
+      <div className="px-4 py-3.5 border-b border-[#262626] space-y-2.5">
+        <div className="flex items-center justify-between">
+          <label
+            htmlFor="trace-folder-select"
+            className="text-xs font-medium text-[#8C8C8C]"
+          >
+            Folder ({days.length})
+          </label>
+
+          <button
+            type="button"
+            onClick={() => {
+              setIsNewDayOpen(!isNewDayOpen);
+              if (!isNewDayOpen) setNewDayLabel('');
+              setConfirmDeleteDayId(null);
+            }}
+            className="inline-flex items-center gap-1 text-xs font-medium text-[#14B8A6] hover:text-[#FFFFFF] transition-colors duration-150 cursor-pointer"
+          >
+            <FolderPlus className="w-3.5 h-3.5" strokeWidth={1.5} />
+            <span>{isNewDayOpen ? 'Cancel' : 'New Folder'}</span>
+          </button>
+        </div>
+
+        {/* Inline New Folder Form */}
+        {isNewDayOpen && (
+          <form
+            onSubmit={handleCreateCustomDay}
+            className="p-3 bg-[#0A0A0A] border border-[#FFFFFF] rounded-[2px] space-y-2"
+          >
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-[#FFFFFF]">Create Folder</span>
+              <button
+                type="button"
+                onClick={() => setNewDayLabel(getTodayDateLabel())}
+                className="text-[11px] text-[#14B8A6] hover:underline cursor-pointer"
+              >
+                Use today&apos;s date
+              </button>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <input
+                type="text"
+                required
+                autoFocus
+                placeholder="e.g. 2026-12-06 or Sprint-Auth"
+                value={newDayLabel}
+                onChange={(e) => setNewDayLabel(e.target.value)}
+                className="flex-1 min-w-0 px-2.5 py-1.5 text-xs bg-[#000000] border border-[#262626] rounded-[2px] text-[#FFFFFF] placeholder:text-[#8C8C8C] focus:outline-none focus:border-[#14B8A6]"
+              />
+              <button
+                type="submit"
+                className="px-3 py-1.5 text-xs font-semibold bg-[#FFFFFF] hover:bg-[#FF5500] text-[#000000] hover:text-[#FFFFFF] rounded-[2px] transition-colors duration-150 cursor-pointer shrink-0"
+              >
+                Add
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* Accessible Folder Dropdown */}
+        <select
+          id="trace-folder-select"
+          value={activeDayId || ''}
+          onChange={(e) => {
+            setActiveDayId(e.target.value);
+            setConfirmDeleteDayId(null);
+          }}
+          disabled={days.length === 0}
+          className="w-full px-3 py-2 text-[13px] font-medium bg-[#0A0A0A] border border-[#262626] rounded-[2px] text-[#FFFFFF] focus:outline-none focus:border-[#14B8A6] disabled:opacity-50 cursor-pointer"
+        >
+          {days.length === 0 ? (
+            <option value="">No folders available</option>
+          ) : (
+            days.map((day) => (
+              <option key={day.id} value={day.id}>
+                {day.day_label} ({day.session_count || 0} sessions)
+                {day.system_prompt ? ' · Custom Prompt' : ''}
+              </option>
+            ))
+          )}
+        </select>
+
+        {/* Neat 3-Column Folder Action Strip */}
+        <div
+          className="grid grid-cols-3 border border-[#262626] divide-x divide-[#262626] rounded-[2px] bg-[#000000]"
+          onMouseLeave={() => {
+            if (isConfirmingDelete) setConfirmDeleteDayId(null);
+          }}
+        >
+          <button
+            type="button"
+            disabled={!activeDay}
+            onClick={() => setIsProjectPromptModalOpen(true)}
+            className={`py-1.5 px-2 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors duration-150 cursor-pointer disabled:opacity-40 ${
+              activeDay?.system_prompt
+                ? 'text-[#14B8A6] bg-[#0A0A0A]'
+                : 'text-[#E5E5E5] hover:bg-[#0A0A0A] hover:text-[#FFFFFF]'
+            }`}
+            title="Configure system prompt for this folder"
+          >
+            <Sliders className="w-3.5 h-3.5" strokeWidth={1.5} />
+            <span>Prompt</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={!activeDay}
+            onClick={handleCopyDayJson}
+            className="py-1.5 px-2 text-xs font-medium text-[#E5E5E5] hover:bg-[#0A0A0A] hover:text-[#FFFFFF] flex items-center justify-center gap-1.5 transition-colors duration-150 cursor-pointer disabled:opacity-40"
+            title="Copy all tasks in folder as JSON"
+          >
+            {copiedJson ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-[#14B8A6]" strokeWidth={2} />
+                <span className="text-[#14B8A6]">Copied</span>
+              </>
+            ) : (
+              <>
+                <FileJson className="w-3.5 h-3.5" strokeWidth={1.5} />
+                <span>Export</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            disabled={!activeDay}
+            onClick={handleDeleteActiveDay}
+            className={`py-1.5 px-2 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors duration-150 cursor-pointer disabled:opacity-40 ${
+              isConfirmingDelete
+                ? 'bg-[#FF5500] text-[#FFFFFF] font-semibold'
+                : 'text-[#8C8C8C] hover:bg-[#0A0A0A] hover:text-[#FF5500]'
+            }`}
+            title={isConfirmingDelete ? 'Click again to delete folder' : 'Delete active folder'}
+          >
+            <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
+            <span>{isConfirmingDelete ? 'Confirm?' : 'Delete'}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* 3. Search & New Task Bar */}
+      <div className="px-4 py-3 border-b border-[#262626] flex items-center gap-2">
+        <div className="relative flex-1">
+          <Search
+            className="w-3.5 h-3.5 absolute left-3 top-2.5 text-[#8C8C8C] pointer-events-none"
+            strokeWidth={1.5}
+          />
+          <input
+            type="text"
+            placeholder="Search sessions..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full pl-8 pr-7 py-2 text-xs bg-[#0A0A0A] border border-[#262626] rounded-[2px] text-[#FFFFFF] placeholder:text-[#8C8C8C] focus:outline-none focus:border-[#14B8A6]"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              className="absolute right-2 top-2 text-[#8C8C8C] hover:text-[#FFFFFF] cursor-pointer"
+              aria-label="Clear search"
+            >
+              <X className="w-3.5 h-3.5" strokeWidth={1.5} />
+            </button>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setIsNewSessionOpen(!isNewSessionOpen)}
+          className={`inline-flex items-center gap-1 px-2.5 py-2 rounded-[2px] border text-xs font-medium transition-colors duration-150 shrink-0 cursor-pointer ${
+            isNewSessionOpen
+              ? 'bg-[#FFFFFF] text-[#000000] border-[#FFFFFF]'
+              : 'border-[#262626] text-[#FFFFFF] hover:border-[#14B8A6]'
+          }`}
+          title="Add a single task session"
+        >
+          <Plus className="w-3.5 h-3.5" strokeWidth={1.5} />
+          <span>Task</span>
+        </button>
+      </div>
+
+      {/* Manual Single Session Form */}
       {isNewSessionOpen && (
         <form
           onSubmit={handleCreateSingleSession}
-          className="p-3 bg-blue-50/70 dark:bg-blue-950/40 border-b border-blue-200 dark:border-blue-900/60 space-y-2 text-xs animate-in fade-in"
+          className="p-4 bg-[#0A0A0A] border-b border-[#FFFFFF] space-y-2.5 text-xs"
         >
-          <div className="flex items-center justify-between font-semibold text-blue-900 dark:text-blue-300">
+          <div className="flex items-center justify-between font-semibold text-[#FFFFFF]">
             <span>New Task Session</span>
             <button
               type="button"
               onClick={() => setIsNewSessionOpen(false)}
-              className="p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              className="p-0.5 text-[#8C8C8C] hover:text-[#FFFFFF] cursor-pointer"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-3.5 h-3.5" strokeWidth={1.5} />
             </button>
           </div>
           <input
             type="text"
             required
+            autoFocus
             placeholder="Task name (e.g. fix-oauth-callback)"
             value={newSessionTask}
             onChange={(e) => setNewSessionTask(e.target.value)}
-            className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md"
+            className="w-full px-3 py-1.5 text-xs bg-[#000000] border border-[#262626] rounded-[2px] text-[#FFFFFF] focus:outline-none focus:border-[#14B8A6]"
           />
           <textarea
             required
             rows={2}
-            placeholder="Initial CLI prompt description..."
+            placeholder="Initial CLI prompt..."
             value={newSessionPrompt}
             onChange={(e) => setNewSessionPrompt(e.target.value)}
-            className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md font-mono text-[11px]"
+            className="w-full px-3 py-1.5 bg-[#000000] border border-[#262626] rounded-[2px] text-xs text-[#E5E5E5] focus:outline-none focus:border-[#14B8A6]"
           />
           <button
             type="submit"
-            className="w-full py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-md shadow-xs cursor-pointer"
+            className="w-full py-1.5 bg-[#FFFFFF] hover:bg-[#FF5500] text-[#000000] hover:text-[#FFFFFF] font-semibold rounded-[2px] transition-colors duration-150 cursor-pointer"
           >
-            Create & Warmup
+            Create &amp; Warmup
           </button>
         </form>
       )}
 
       {/* Sessions List */}
-      <div className="flex-1 overflow-y-auto p-2 space-y-1">
+      <div className="flex-1 overflow-y-auto divide-y divide-[#262626]">
         {filteredSessions.length === 0 ? (
-          <div className="text-center py-12 px-4 text-xs text-slate-400 dark:text-slate-500">
+          <div className="py-12 px-6 text-xs text-[#8C8C8C]">
             {searchQuery ? (
-              'No sessions matched query'
+              'No sessions matched your search.'
             ) : (
-              <div>
-                <p className="font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                  No sessions in this day folder
-                </p>
-                <p>Click "+ Batch JSON" to launch 30-50 CLI trace tasks.</p>
+              <div className="space-y-1.5">
+                <p className="text-[#FFFFFF] font-semibold">No sessions in this folder</p>
+                <p>Click Batch JSON or + Task above to add sessions.</p>
               </div>
             )}
           </div>
         ) : (
-          filteredSessions.map((session) => {
+          filteredSessions.map((session, idx) => {
             const isSelected = session.id === activeSessionId;
 
             return (
               <div
                 key={session.id}
                 onClick={() => setActiveSessionId(session.id)}
-                className={`group relative p-2.5 rounded-xl border transition-all cursor-pointer ${
+                className={`group relative p-3.5 transition-colors duration-150 cursor-pointer border-l-2 ${
                   isSelected
-                    ? 'bg-blue-50/70 border-blue-300 dark:bg-blue-950/40 dark:border-blue-800 shadow-xs'
-                    : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50/60 dark:hover:bg-slate-800/40'
+                    ? 'bg-[#0A0A0A] border-l-[#FF5500]'
+                    : 'bg-[#000000] border-l-transparent hover:bg-[#0A0A0A]'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2 mb-1.5">
-                  <span
-                    className={`font-semibold text-xs truncate leading-snug ${
-                      isSelected
-                        ? 'text-blue-900 dark:text-blue-200'
-                        : 'text-slate-800 dark:text-slate-200 group-hover:text-blue-600 dark:group-hover:text-blue-400'
-                    }`}
-                  >
-                    {session.task_name}
-                  </span>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="font-mono text-[11px] text-[#FF5500] shrink-0">
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <span
+                      className={`font-semibold text-[13px] truncate leading-snug ${
+                        isSelected
+                          ? 'text-[#FFFFFF]'
+                          : 'text-[#E5E5E5] group-hover:text-[#14B8A6]'
+                      }`}
+                    >
+                      {session.task_name}
+                    </span>
+                  </div>
 
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
                       deleteSession(session.id);
                     }}
-                    className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition-opacity"
+                    className="opacity-0 group-hover:opacity-100 p-0.5 text-[#8C8C8C] hover:text-[#FF5500] transition-opacity cursor-pointer"
                     title="Delete session"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
                   </button>
                 </div>
 
-                <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 line-clamp-1 mb-2">
+                <p className="text-xs text-[#8C8C8C] line-clamp-1 mb-2.5">
                   {session.initial_prompt}
                 </p>
 
-                <div className="flex items-center justify-between text-[11px]">
+                <div className="flex items-center justify-between">
                   {getStatusBadge(session.status)}
-                  <span className="font-mono text-slate-400 dark:text-slate-500 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800">
-                    T: {session.turn_count || 0}
+                  <span className="font-mono text-[#8C8C8C] text-[11px]">
+                    {session.turn_count || 0} turns
                   </span>
                 </div>
               </div>
@@ -459,6 +456,6 @@ export const DaySidebar: React.FC = () => {
           })
         )}
       </div>
-    </div>
+    </aside>
   );
 };

@@ -103,7 +103,7 @@ export async function createProject(input: CreateProjectInput): Promise<Project>
       id: 'proj-' + Math.random().toString(36).substring(2, 9),
       name: input.name.trim(),
       description: input.description?.trim() || null,
-      color: input.color || '#3b82f6',
+      color: input.color || '#14B8A6',
       system_prompt: input.system_prompt || null,
       created_at: now,
       updated_at: now,
@@ -120,7 +120,7 @@ export async function createProject(input: CreateProjectInput): Promise<Project>
       {
         name: input.name.trim(),
         description: input.description?.trim() || null,
-        color: input.color || '#3b82f6',
+        color: input.color || '#14B8A6',
         system_prompt: input.system_prompt || null,
       },
     ])

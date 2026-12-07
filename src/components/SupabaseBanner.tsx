@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Database, AlertTriangle, ExternalLink, X, Check } from 'lucide-react';
+import { Database, ArrowUpRight, X, Check } from 'lucide-react';
 import { usePromptVault } from '../context/PromptVaultContext';
 
 export const SupabaseBanner: React.FC = () => {
@@ -11,110 +11,110 @@ export const SupabaseBanner: React.FC = () => {
 
   return (
     <>
-      <div className="bg-amber-500/10 border-b border-amber-500/20 text-amber-900 dark:text-amber-200 px-4 py-2 text-xs md:text-sm flex items-center justify-between transition-all">
-        <div className="flex items-center gap-2 overflow-hidden">
-          <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+      <div className="bg-[#0A0A0A] border-b border-[#262626] text-[#E5E5E5] px-4 sm:px-6 py-2 text-xs flex items-center justify-between gap-4">
+        <div className="flex items-center gap-2.5 overflow-hidden">
+          <span className="w-1.5 h-1.5 bg-[#FF5500] shrink-0" />
           <span className="truncate">
-            <strong>Running in Local Storage Mode:</strong> Connect Supabase to enable cloud persistence & cross-device sync.
+            <strong className="text-[#FFFFFF] font-semibold">Local Storage Mode:</strong>{' '}
+            Connect Supabase to enable cloud persistence &amp; sync.
           </span>
           <button
             onClick={() => setShowModal(true)}
-            className="hidden sm:inline-flex items-center gap-1 font-semibold underline hover:text-amber-700 dark:hover:text-amber-100 cursor-pointer ml-1"
+            className="hidden sm:inline-flex items-center gap-1 font-medium text-[#14B8A6] hover:underline cursor-pointer shrink-0"
           >
-            Setup Guide <ExternalLink className="w-3 h-3" />
+            <span>Setup Guide</span>
+            <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.5} />
           </button>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-3 shrink-0">
           <button
             onClick={() => setShowModal(true)}
-            className="sm:hidden text-xs underline font-medium"
+            className="sm:hidden text-xs text-[#14B8A6] underline cursor-pointer"
           >
             Setup
           </button>
           <button
             onClick={() => setDismissed(true)}
-            className="p-1 hover:bg-amber-500/20 rounded text-amber-700 dark:text-amber-300"
+            className="p-1 text-[#8C8C8C] hover:text-[#FFFFFF] transition-colors duration-150 cursor-pointer"
             title="Dismiss notice"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="w-3.5 h-3.5" strokeWidth={1.5} />
           </button>
         </div>
       </div>
 
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl max-w-lg w-full p-6 shadow-2xl relative">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#000000]/85">
+          <div className="bg-[#000000] border border-[#FFFFFF] rounded-[2px] max-w-lg w-full p-6 sm:p-8 relative">
             <button
               onClick={() => setShowModal(false)}
-              className="absolute top-4 right-4 p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg"
+              className="absolute top-5 right-5 p-1.5 text-[#8C8C8C] hover:text-[#FFFFFF] border border-[#262626] rounded-[2px] cursor-pointer"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" strokeWidth={1.5} />
             </button>
 
-            <div className="flex items-center gap-3 mb-4">
-              <div className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
-                <Database className="w-6 h-6" />
-              </div>
+            <div className="flex items-center gap-3 mb-6 pb-4 border-b border-[#262626]">
+              <Database className="w-5 h-5 text-[#FFFFFF]" strokeWidth={1.5} />
               <div>
-                <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-                  Connect PromptVault to Supabase
+                <h3 className="text-lg font-bold text-[#FFFFFF]">
+                  Connect Supabase
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Follow these 3 quick steps for cloud database persistence
+                <p className="text-xs text-[#8C8C8C] mt-0.5">
+                  3-step cloud database setup
                 </p>
               </div>
             </div>
 
-            <div className="space-y-4 text-sm text-slate-600 dark:text-slate-300">
-              <div className="flex items-start gap-3 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800">
-                <div className="w-5 h-5 rounded-full bg-blue-500 text-white flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">
-                  1
-                </div>
+            <div className="space-y-3 text-sm text-[#E5E5E5]">
+              <div className="flex items-start gap-3 p-4 bg-[#0A0A0A] border border-[#262626] rounded-[2px]">
+                <span className="font-mono text-xs font-bold text-[#FF5500] shrink-0 mt-0.5">
+                  01
+                </span>
                 <div>
-                  <p className="font-semibold text-slate-800 dark:text-slate-200">
-                    Create a free Supabase Project
-                  </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Sign in to <span className="font-mono text-emerald-600 dark:text-emerald-400">supabase.com</span> and create a new project.
+                  <p className="font-semibold text-[#FFFFFF]">Create a Supabase Project</p>
+                  <p className="text-xs text-[#8C8C8C] mt-1 leading-[1.65]">
+                    Create a free project at <span className="font-mono text-[#14B8A6]">supabase.com</span>.
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-start gap-3 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800">
-                <div className="w-5 h-5 rounded-full bg-blue-500 text-white flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">
-                  2
-                </div>
+              <div className="flex items-start gap-3 p-4 bg-[#0A0A0A] border border-[#262626] rounded-[2px]">
+                <span className="font-mono text-xs font-bold text-[#FF5500] shrink-0 mt-0.5">
+                  02
+                </span>
                 <div>
-                  <p className="font-semibold text-slate-800 dark:text-slate-200">
-                    Run the SQL Migration
-                  </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Open <span className="font-mono text-slate-700 dark:text-slate-300">SQL Editor</span> in your Supabase dashboard, copy and paste the contents of <span className="font-mono text-blue-600 dark:text-blue-400">supabase/schema.sql</span>, and click Run.
+                  <p className="font-semibold text-[#FFFFFF]">Run the SQL Migration</p>
+                  <p className="text-xs text-[#8C8C8C] mt-1 leading-[1.65]">
+                    Run the contents of{' '}
+                    <span className="font-mono text-[#FFFFFF]">supabase/schema.sql</span> in the
+                    Supabase SQL Editor.
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-start gap-3 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800">
-                <div className="w-5 h-5 rounded-full bg-blue-500 text-white flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">
-                  3
-                </div>
+              <div className="flex items-start gap-3 p-4 bg-[#0A0A0A] border border-[#262626] rounded-[2px]">
+                <span className="font-mono text-xs font-bold text-[#FF5500] shrink-0 mt-0.5">
+                  03
+                </span>
                 <div>
-                  <p className="font-semibold text-slate-800 dark:text-slate-200">
-                    Add Environment Variables
-                  </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Copy <span className="font-mono">.env.example</span> to <span className="font-mono">.env</span> and fill in your <span className="font-mono">VITE_SUPABASE_URL</span> and <span className="font-mono">VITE_SUPABASE_ANON_KEY</span>.
+                  <p className="font-semibold text-[#FFFFFF]">Add Environment Variables</p>
+                  <p className="text-xs text-[#8C8C8C] mt-1 leading-[1.65]">
+                    Copy <span className="font-mono text-[#FFFFFF]">.env.example</span> to{' '}
+                    <span className="font-mono text-[#FFFFFF]">.env</span> and set{' '}
+                    <span className="font-mono text-[#FFFFFF]">VITE_SUPABASE_URL</span> and{' '}
+                    <span className="font-mono text-[#FFFFFF]">VITE_SUPABASE_ANON_KEY</span>.
                   </p>
                 </div>
               </div>
             </div>
 
-            <div className="mt-6 flex justify-end">
+            <div className="mt-6 pt-4 border-t border-[#262626] flex justify-end">
               <button
                 onClick={() => setShowModal(false)}
-                className="px-4 py-2 text-sm font-medium bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 rounded-lg hover:opacity-90 flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2 text-xs font-semibold bg-[#FFFFFF] text-[#000000] hover:bg-[#FF5500] hover:text-[#FFFFFF] rounded-[2px] flex items-center gap-1.5 transition-colors duration-150 ease-out cursor-pointer"
               >
-                <Check className="w-4 h-4" /> Got it
+                <Check className="w-3.5 h-3.5" strokeWidth={2} />
+                <span>Got it</span>
               </button>
             </div>
           </div>

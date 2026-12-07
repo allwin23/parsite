@@ -28,22 +28,20 @@ export const PromptEditorModal: React.FC = () => {
   const isEditing = editingPrompt && editingPrompt !== 'new';
   const promptData = isEditing ? (editingPrompt as Prompt) : null;
 
-  // Form State
   const [title, setTitle] = useState('');
   const [projectId, setProjectId] = useState('');
   const [taskTag, setTaskTag] = useState('');
   const [content, setContent] = useState('');
   const [isFavorite, setIsFavorite] = useState(false);
 
-  // Editor features
-  const [isMonospace, setIsMonospace] = useState(true);
+  // Default to Sans for comfortable everyday reading; toggleable to Monospace
+  const [isMonospace, setIsMonospace] = useState(false);
   const [copied, setCopied] = useState(false);
   const [isDuplicateOpen, setIsDuplicateOpen] = useState(false);
   const [duplicateTargetId, setDuplicateTargetId] = useState('');
   const [deleteConfirmStep, setDeleteConfirmStep] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Populate state on open
   useEffect(() => {
     if (promptData) {
       setTitle(promptData.title);
@@ -52,9 +50,7 @@ export const PromptEditorModal: React.FC = () => {
       setContent(promptData.content);
       setIsFavorite(promptData.is_favorite);
     } else {
-      // New prompt defaults
       setTitle('');
-      // Pre-select active project if one is open, else fallback to first project
       const defaultProjId =
         selectedProjectId || (projects.length > 0 ? projects[0].id : '');
       setProjectId(defaultProjId);
@@ -69,7 +65,6 @@ export const PromptEditorModal: React.FC = () => {
 
   if (!editingPrompt) return null;
 
-  // Character and word counters
   const charCount = content.length;
   const wordCount = content.trim() ? content.trim().split(/\s+/).length : 0;
 
@@ -129,37 +124,39 @@ export const PromptEditorModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-xs animate-in fade-in overflow-y-auto">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#000000]/85 overflow-y-auto">
+      <div className="bg-[#000000] border border-[#FFFFFF] rounded-[2px] w-full max-w-3xl overflow-hidden flex flex-col max-h-[92vh]">
         {/* Modal Header */}
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-slate-900/50">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-400">
-              <Code className="w-5 h-5" />
-            </div>
+        <div className="px-6 py-4 border-b border-[#262626] flex items-center justify-between bg-[#0A0A0A]">
+          <div className="flex items-center gap-3">
+            <span className="font-mono text-xs font-semibold text-[#FF5500]">
+              {isEditing ? 'Edit' : 'New'}
+            </span>
             <div>
-              <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+              <h2 className="text-base font-bold text-[#FFFFFF]">
                 {isEditing ? 'Prompt Details & Editor' : 'Create New Prompt'}
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {isEditing ? 'Edit, copy, duplicate or move across projects' : 'Add a reusable prompt to your library'}
+              <p className="text-xs text-[#8C8C8C] mt-0.5">
+                {isEditing
+                  ? 'Edit, copy, or duplicate across project folders'
+                  : 'Add a reusable prompt to your library'}
               </p>
             </div>
           </div>
 
           <button
             onClick={closePromptModal}
-            className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            className="p-1.5 text-[#8C8C8C] hover:text-[#FFFFFF] border border-[#262626] hover:border-[#FFFFFF] rounded-[2px] transition-colors duration-150 ease-out cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" strokeWidth={1.5} />
           </button>
         </div>
 
         {/* Modal Body */}
-        <form onSubmit={handleSave} className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+        <form onSubmit={handleSave} className="flex-1 overflow-y-auto p-6 space-y-5">
           {/* Title Input */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+            <label className="block text-xs font-medium text-[#8C8C8C] mb-1.5">
               Prompt Title *
             </label>
             <input
@@ -168,22 +165,21 @@ export const PromptEditorModal: React.FC = () => {
               placeholder="e.g. React Hook Performance & Memoization Audit"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full px-3.5 py-2.5 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
+              className="w-full px-3.5 py-2.5 text-sm bg-[#0A0A0A] border border-[#262626] rounded-[2px] focus:outline-none focus:border-[#14B8A6] text-[#FFFFFF] placeholder:text-[#8C8C8C] transition-colors duration-150"
             />
           </div>
 
           {/* Project Folder & Task Tag Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {/* Project Folder Selector */}
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+              <label className="block text-xs font-medium text-[#8C8C8C] mb-1.5">
                 Project Folder *
               </label>
               <select
                 required
                 value={projectId}
                 onChange={(e) => setProjectId(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-slate-900 dark:text-slate-100"
+                className="w-full px-3.5 py-2.5 text-sm bg-[#0A0A0A] border border-[#262626] rounded-[2px] focus:outline-none focus:border-[#14B8A6] text-[#FFFFFF]"
               >
                 {projects.map((proj) => (
                   <option key={proj.id} value={proj.id}>
@@ -193,42 +189,43 @@ export const PromptEditorModal: React.FC = () => {
               </select>
             </div>
 
-            {/* Task Tag */}
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+              <label className="block text-xs font-medium text-[#8C8C8C] mb-1.5">
                 Task Tag (Optional)
               </label>
               <input
                 type="text"
-                placeholder="e.g. Refactor, SQL, Debugging, Security"
+                placeholder="e.g. Refactor, SQL, Debugging"
                 value={taskTag}
                 onChange={(e) => setTaskTag(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
+                className="w-full px-3.5 py-2.5 text-sm bg-[#0A0A0A] border border-[#262626] rounded-[2px] focus:outline-none focus:border-[#14B8A6] text-[#FFFFFF] placeholder:text-[#8C8C8C]"
               />
             </div>
           </div>
 
-          {/* Content Area with Monospace Toggle & Counters */}
+          {/* Content Area */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+              <label className="block text-xs font-medium text-[#8C8C8C]">
                 Prompt Content *
               </label>
 
-              <div className="flex items-center gap-3">
-                {/* Font Toggle */}
+              <div className="flex items-center gap-4">
                 <button
                   type="button"
                   onClick={() => setIsMonospace(!isMonospace)}
-                  className="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
-                  title="Toggle Monospace / Sans font"
+                  className="flex items-center gap-1.5 text-xs text-[#8C8C8C] hover:text-[#FFFFFF] cursor-pointer"
+                  title="Toggle Sans / Monospace font"
                 >
-                  {isMonospace ? <Code className="w-3.5 h-3.5 text-blue-500" /> : <Type className="w-3.5 h-3.5" />}
-                  <span>{isMonospace ? 'Monospace' : 'Sans-Serif'}</span>
+                  {isMonospace ? (
+                    <Code className="w-3.5 h-3.5 text-[#14B8A6]" strokeWidth={1.5} />
+                  ) : (
+                    <Type className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  )}
+                  <span>{isMonospace ? 'Monospace' : 'Sans-serif'}</span>
                 </button>
 
-                {/* Counters */}
-                <div className="text-[11px] font-mono text-slate-400 dark:text-slate-500">
+                <div className="text-xs font-mono text-[#8C8C8C]">
                   {wordCount} words · {charCount} chars
                 </div>
               </div>
@@ -237,37 +234,38 @@ export const PromptEditorModal: React.FC = () => {
             <textarea
               required
               rows={10}
-              placeholder="Write or paste your system prompt, engineering instructions, or few-shot examples here..."
+              placeholder="Write or paste your prompt, instructions, or examples here..."
               value={content}
               onChange={(e) => setContent(e.target.value)}
-              className={`w-full p-4 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent text-slate-900 dark:text-slate-100 placeholder:text-slate-400 leading-relaxed resize-y ${
-                isMonospace ? 'font-mono' : 'font-sans'
+              className={`w-full p-4 text-sm bg-[#0A0A0A] border border-[#262626] rounded-[2px] focus:outline-none focus:border-[#14B8A6] text-[#E5E5E5] placeholder:text-[#8C8C8C] leading-[1.65] resize-y ${
+                isMonospace ? 'font-mono text-[13px]' : 'font-sans'
               }`}
             />
           </div>
 
-          {/* Duplicate to Project Section (Cross-project reuse) */}
+          {/* Duplicate to Project Section */}
           {isEditing && (
-            <div className="pt-2">
+            <div className="pt-1">
               {!isDuplicateOpen ? (
                 <button
                   type="button"
                   onClick={() => setIsDuplicateOpen(true)}
-                  className="inline-flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer"
+                  className="inline-flex items-center gap-2 text-xs font-medium text-[#8C8C8C] hover:text-[#14B8A6] transition-colors duration-150 cursor-pointer"
                 >
-                  <CopyCheck className="w-4 h-4" />
-                  <span>Duplicate this prompt to another project folder</span>
+                  <CopyCheck className="w-4 h-4" strokeWidth={1.5} />
+                  <span>Duplicate prompt to another folder</span>
                 </button>
               ) : (
-                <div className="p-3 bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/60 rounded-xl space-y-2">
+                <div className="p-4 bg-[#0A0A0A] border border-[#262626] rounded-[2px] space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-blue-900 dark:text-blue-300 flex items-center gap-1.5">
-                      <FolderSync className="w-3.5 h-3.5" /> Clone into project:
+                    <span className="text-xs font-medium text-[#FFFFFF] flex items-center gap-2">
+                      <FolderSync className="w-3.5 h-3.5 text-[#14B8A6]" strokeWidth={1.5} />
+                      <span>Clone into folder</span>
                     </span>
                     <button
                       type="button"
                       onClick={() => setIsDuplicateOpen(false)}
-                      className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                      className="text-xs text-[#8C8C8C] hover:text-[#FFFFFF] cursor-pointer"
                     >
                       Cancel
                     </button>
@@ -276,7 +274,7 @@ export const PromptEditorModal: React.FC = () => {
                     <select
                       value={duplicateTargetId}
                       onChange={(e) => setDuplicateTargetId(e.target.value)}
-                      className="flex-1 px-3 py-1.5 text-xs bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100"
+                      className="flex-1 px-3 py-1.5 text-xs bg-[#000000] border border-[#262626] rounded-[2px] text-[#FFFFFF]"
                     >
                       <option value="">Select target project...</option>
                       {projects
@@ -291,7 +289,7 @@ export const PromptEditorModal: React.FC = () => {
                       type="button"
                       disabled={!duplicateTargetId}
                       onClick={handleDuplicate}
-                      className="px-3 py-1.5 text-xs font-semibold bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-lg cursor-pointer"
+                      className="px-3.5 py-1.5 text-xs font-semibold bg-[#FFFFFF] hover:bg-[#FF5500] text-[#000000] hover:text-[#FFFFFF] disabled:opacity-40 rounded-[2px] transition-colors duration-150 cursor-pointer"
                     >
                       Duplicate
                     </button>
@@ -302,41 +300,43 @@ export const PromptEditorModal: React.FC = () => {
           )}
 
           {/* Modal Footer Actions */}
-          <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-            {/* Left Action: Delete (if editing) */}
+          <div className="pt-5 border-t border-[#262626] flex flex-wrap items-center justify-between gap-3">
             <div>
               {isEditing && (
                 <button
                   type="button"
                   onClick={handleDelete}
-                  className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-[2px] border transition-colors duration-150 cursor-pointer ${
                     deleteConfirmStep
-                      ? 'bg-rose-600 hover:bg-rose-700 text-white animate-pulse'
-                      : 'text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40'
+                      ? 'bg-[#FF5500] border-[#FF5500] text-[#FFFFFF] font-semibold'
+                      : 'border-[#262626] text-[#FF5500] hover:border-[#FF5500]'
                   }`}
                   title={deleteConfirmStep ? 'Click again to permanently delete' : 'Delete prompt'}
                 >
-                  <Trash2 className="w-4 h-4" />
+                  <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
                   <span>{deleteConfirmStep ? 'Confirm Delete?' : 'Delete'}</span>
                 </button>
               )}
             </div>
 
-            {/* Right Actions: Copy, Cancel, Save */}
             <div className="flex items-center gap-2.5 ml-auto">
               <button
                 type="button"
                 onClick={handleCopyPrompt}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-lg transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#FFFFFF] border border-[#262626] hover:border-[#14B8A6] rounded-[2px] transition-colors duration-150 cursor-pointer"
               >
-                {copied ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
-                <span>{copied ? 'Copied!' : 'Copy Prompt'}</span>
+                {copied ? (
+                  <Check className="w-3.5 h-3.5 text-[#14B8A6]" strokeWidth={2} />
+                ) : (
+                  <Copy className="w-3.5 h-3.5" strokeWidth={1.5} />
+                )}
+                <span>{copied ? 'Copied' : 'Copy Prompt'}</span>
               </button>
 
               <button
                 type="button"
                 onClick={closePromptModal}
-                className="px-4 py-2 text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
+                className="px-4 py-2 text-xs font-medium text-[#8C8C8C] hover:text-[#FFFFFF] cursor-pointer"
               >
                 Cancel
               </button>
@@ -344,7 +344,7 @@ export const PromptEditorModal: React.FC = () => {
               <button
                 type="submit"
                 disabled={isSubmitting || !title.trim() || !content.trim() || !projectId}
-                className="px-5 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-lg shadow-xs hover:shadow-sm transition-all cursor-pointer"
+                className="px-5 py-2 text-xs font-semibold bg-[#FFFFFF] hover:bg-[#FF5500] text-[#000000] hover:text-[#FFFFFF] disabled:opacity-40 rounded-[2px] transition-colors duration-150 ease-out cursor-pointer"
               >
                 {isSubmitting ? 'Saving...' : isEditing ? 'Save Changes' : 'Create Prompt'}
               </button>

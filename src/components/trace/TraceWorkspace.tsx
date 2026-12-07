@@ -9,7 +9,7 @@ import { ProjectSystemPromptModal } from './ProjectSystemPromptModal';
 
 const TraceWorkspaceInner: React.FC = () => {
   return (
-    <div className="flex-1 flex overflow-hidden min-h-0 bg-slate-50 dark:bg-slate-950">
+    <div className="flex-1 flex overflow-hidden min-h-0 bg-[#000000]">
       {/* Left 1: Date Folders & Sessions Navigator */}
       <DaySidebar />
 

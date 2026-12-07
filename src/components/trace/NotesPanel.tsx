@@ -25,38 +25,42 @@ export const NotesPanel: React.FC = () => {
 
   return (
     <div
-      className={`border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col transition-all duration-200 ${
+      className={`border-l border-[#262626] bg-[#000000] flex flex-col transition-all duration-150 ease-out ${
         isCollapsed ? 'w-10' : 'w-72 sm:w-80'
       }`}
     >
       {/* Panel Header */}
-      <div className="p-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+      <div className="p-3.5 border-b border-[#262626] flex items-center justify-between">
         <button
           onClick={() => setIsCollapsed(!isCollapsed)}
-          className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg"
+          className="p-1 text-[#8C8C8C] hover:text-[#FFFFFF] border border-[#262626] rounded-[2px] cursor-pointer"
           title={isCollapsed ? 'Expand Scratchpad' : 'Collapse Scratchpad'}
         >
-          {isCollapsed ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+          {isCollapsed ? (
+            <ChevronLeft className="w-3.5 h-3.5" strokeWidth={1.5} />
+          ) : (
+            <ChevronRight className="w-3.5 h-3.5" strokeWidth={1.5} />
+          )}
         </button>
 
         {!isCollapsed && (
           <>
-            <div className="flex items-center gap-1.5 flex-1 min-w-0 ml-1">
-              <FileText className="w-4 h-4 text-slate-500 shrink-0" />
-              <span className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
-                Notes to Remember
+            <div className="flex items-center gap-2 flex-1 min-w-0 ml-2.5">
+              <FileText className="w-3.5 h-3.5 text-[#8C8C8C] shrink-0" strokeWidth={1.5} />
+              <span className="text-xs font-semibold text-[#FFFFFF] truncate">
+                Notes
               </span>
             </div>
 
             <button
               onClick={handleCopyNotes}
-              className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded"
+              className="p-1 text-[#8C8C8C] hover:text-[#FFFFFF] border border-[#262626] hover:border-[#14B8A6] rounded-[2px] cursor-pointer"
               title="Copy notes"
             >
               {copied ? (
-                <Check className="w-3.5 h-3.5 text-emerald-500" />
+                <Check className="w-3.5 h-3.5 text-[#14B8A6]" strokeWidth={2} />
               ) : (
-                <Copy className="w-3.5 h-3.5" />
+                <Copy className="w-3.5 h-3.5" strokeWidth={1.5} />
               )}
             </button>
           </>
@@ -65,36 +69,33 @@ export const NotesPanel: React.FC = () => {
 
       {/* Panel Body */}
       {!isCollapsed ? (
-        <div className="flex-1 flex flex-col p-3 space-y-2 overflow-hidden">
-          {/* Privacy Banner */}
-          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-[10px] text-slate-600 dark:text-slate-400">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+        <div className="flex-1 flex flex-col p-4 space-y-3 overflow-hidden">
+          <div className="flex items-center gap-2 px-3 py-2 rounded-[2px] bg-[#0A0A0A] border border-[#262626] text-[11px] text-[#8C8C8C]">
+            <ShieldCheck className="w-3.5 h-3.5 text-[#14B8A6] shrink-0" strokeWidth={1.5} />
             <span className="leading-tight">
-              <strong>Strictly Local:</strong> Never injected into Gemini API prompts.
+              <strong className="text-[#FFFFFF] font-medium">Local only:</strong> Never sent to API
+              prompts.
             </span>
           </div>
 
           <textarea
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="User-only scratchpad...
+            placeholder="Personal scratchpad...
 - Terminal flags to re-run
-- Temporary auth tokens
-- Edge case notes to verify
-- Copy snippets into chat when ready"
-            className="flex-1 w-full p-3 font-mono text-xs bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:ring-1 focus:ring-blue-500 resize-none leading-relaxed"
+- Edge cases to verify
+- Snippets to copy later"
+            className="flex-1 w-full p-3.5 text-[13px] bg-[#0A0A0A] border border-[#262626] rounded-[2px] text-[#E5E5E5] placeholder:text-[#8C8C8C] focus:outline-none focus:border-[#14B8A6] resize-none leading-[1.6]"
           />
 
-          <div className="text-[10px] text-slate-400 text-right font-mono">
+          <div className="text-[11px] text-[#8C8C8C] text-right">
             Autosaved to session
           </div>
         </div>
       ) : (
-        <div className="flex-1 flex items-center justify-center p-2 text-slate-400">
-          <span
-            className="text-[11px] font-bold uppercase tracking-widest text-slate-400 [writing-mode:vertical-rl] rotate-180"
-          >
-            Scratchpad
+        <div className="flex-1 flex items-center justify-center p-2">
+          <span className="text-xs font-medium text-[#8C8C8C] [writing-mode:vertical-rl] rotate-180">
+            Notes
           </span>
         </div>
       )}
