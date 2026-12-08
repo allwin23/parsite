@@ -52,11 +52,11 @@ export const TopNav: React.FC<TopNavProps> = ({
       {/* Brand Mark */}
       <div className="flex items-center gap-3 min-w-0">
         <div className="w-7 h-7 border border-[#FFFFFF] bg-[#000000] text-[#FFFFFF] flex items-center justify-center font-semibold text-xs tracking-tight shrink-0">
-          PV
+          AS
         </div>
         <div className="flex items-center gap-2.5 min-w-0">
           <span className="font-bold text-[#FFFFFF] text-[15px] tracking-[-0.02em] truncate">
-            PromptVault
+            asl
           </span>
           <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-medium text-[#8C8C8C] border border-[#262626] px-2 py-0.5 rounded-[2px]">
             <span className="w-1.5 h-1.5 bg-[#FF5500] inline-block" />
