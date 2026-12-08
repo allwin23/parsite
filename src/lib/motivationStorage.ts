@@ -1,9 +1,20 @@
+import { isSupabaseConfigured } from './supabase';
+import { NEW_BEGIN_DREAMS_SEED, NEW_BEGIN_GOALS_SEED } from './motivationSeed';
+import {
+  deleteMotivationStorageImage,
+  scheduleWorkspacePush,
+  setLocalUpdatedAt,
+  syncWorkspaceOnMount,
+  uploadDataUrlToMotivationStorage,
+} from './workspaceSync';
+
 export type PosterLayout = 'editorial' | 'full' | 'plaque';
 
 export interface WallPoster {
   id: string;
   imageUrl: string; // URL or compressed base64 data URL (optional for pure quote plaques)
   quote: string;
+  lines: string[]; // Poster-specific favorite quotes / lines
   author: string;
   layout: PosterLayout;
   pinned: boolean;
@@ -44,11 +55,27 @@ export interface GoalLogEntry {
   createdAt: string;
 }
 
-export interface GoalRecord {
+export interface DreamRecord {
   id: string;
   title: string;
+  domain: string;
+  vision: string;
+  why: string;
+  priority: 'high' | 'medium' | 'low';
+  targetYear?: string;
+  status: 'active' | 'achieved' | 'paused';
+  notes: string[];
+  createdAt: string;
+}
+
+export interface GoalRecord {
+  id: string;
+  dreamId?: string;
+  title: string;
   category: string;
-  horizon: string; // e.g. '90 Days', '2026', '2027', 'Long-Term'
+  horizon: string; // e.g. 'short-term', '90 Days', '2026', 'Long-Term'
+  deadline?: string; // YYYY-MM-DD
+  currentFocus?: boolean;
   status: GoalStatus;
   why: string;
   outcome: string;
@@ -56,6 +83,7 @@ export interface GoalRecord {
   obstaclesPlan: string;
   resources: string;
   coverImageUrl: string;
+  galleryImages?: string[];
   milestones: GoalMilestone[];
   logs: GoalLogEntry[];
   createdAt: string;
@@ -67,7 +95,9 @@ export interface MotivationData {
   whyTopics: string[];
   reasons: WhyReason[];
   bucketList: BucketItem[];
+  dreams: DreamRecord[];
   goals: GoalRecord[];
+  seededGoalsSystem?: boolean;
 }
 
 const STORAGE_KEY = 'motivation_corner_v1';
@@ -78,8 +108,86 @@ export function getDefaultMotivationData(): MotivationData {
     whyTopics: [],
     reasons: [],
     bucketList: [],
-    goals: [],
+    dreams: NEW_BEGIN_DREAMS_SEED,
+    goals: NEW_BEGIN_GOALS_SEED,
+    seededGoalsSystem: true,
   };
+}
+
+export function normalizeMotivationData(rawInput: unknown): MotivationData {
+  const parsed =
+    rawInput && typeof rawInput === 'object' ? (rawInput as Partial<MotivationData>) : {};
+  const reasons = Array.isArray(parsed.reasons) ? parsed.reasons : [];
+  const storedTopics = Array.isArray(parsed.whyTopics) ? parsed.whyTopics : [];
+  const mergedTopics = Array.from(
+    new Set([
+      ...storedTopics,
+      ...reasons.map((r) => r.category).filter((c) => typeof c === 'string' && c.trim() !== ''),
+    ])
+  );
+
+  const rawPosters = Array.isArray(parsed.posters) ? parsed.posters : [];
+  const posters: WallPoster[] = rawPosters.map((p) => ({
+    ...p,
+    imageUrl: typeof p.imageUrl === 'string' ? p.imageUrl : '',
+    quote: typeof p.quote === 'string' ? p.quote : '',
+    lines: Array.isArray((p as Partial<WallPoster>).lines)
+      ? (p as Partial<WallPoster>).lines!.filter(
+          (l): l is string => typeof l === 'string' && l.trim() !== ''
+        )
+      : [],
+    author: typeof p.author === 'string' ? p.author : '',
+    layout: p.layout === 'full' || p.layout === 'plaque' ? p.layout : 'editorial',
+    pinned: Boolean(p.pinned),
+    createdAt: typeof p.createdAt === 'string' ? p.createdAt : new Date().toISOString(),
+  }));
+
+  const rawGoals: GoalRecord[] = Array.isArray(parsed.goals)
+    ? parsed.goals.map((g) => ({
+        ...g,
+        galleryImages: Array.isArray(g.galleryImages)
+          ? g.galleryImages
+          : g.coverImageUrl
+          ? [g.coverImageUrl]
+          : [],
+        milestones: Array.isArray(g.milestones) ? g.milestones : [],
+        metrics: Array.isArray(g.metrics) ? g.metrics : [],
+        logs: Array.isArray(g.logs) ? g.logs : [],
+      }))
+    : [];
+
+  const rawDreams: DreamRecord[] = Array.isArray(parsed.dreams) ? parsed.dreams : [];
+  const needsSeed = !parsed.seededGoalsSystem && rawDreams.length === 0;
+
+  let dreams = rawDreams;
+  let goals = rawGoals;
+  if (needsSeed) {
+    dreams = NEW_BEGIN_DREAMS_SEED;
+    const existingIds = new Set(rawGoals.map((g) => g.id));
+    const missingSeedGoals = NEW_BEGIN_GOALS_SEED.filter((g) => !existingIds.has(g.id));
+    goals = [...rawGoals, ...missingSeedGoals];
+  }
+
+  return {
+    posters,
+    whyTopics: mergedTopics,
+    reasons,
+    bucketList: Array.isArray(parsed.bucketList) ? parsed.bucketList : [],
+    dreams,
+    goals,
+    seededGoalsSystem: true,
+  };
+}
+
+export function hasMotivationContent(data: MotivationData): boolean {
+  return (
+    data.posters.length > 0 ||
+    data.whyTopics.length > 0 ||
+    data.reasons.length > 0 ||
+    data.bucketList.length > 0 ||
+    data.dreams.length > 0 ||
+    data.goals.length > 0
+  );
 }
 
 export function loadMotivationData(): MotivationData {
@@ -91,23 +199,7 @@ export function loadMotivationData(): MotivationData {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
       return initial;
     }
-    const parsed = JSON.parse(raw) as Partial<MotivationData>;
-    const reasons = Array.isArray(parsed.reasons) ? parsed.reasons : [];
-    const storedTopics = Array.isArray(parsed.whyTopics) ? parsed.whyTopics : [];
-    const mergedTopics = Array.from(
-      new Set([
-        ...storedTopics,
-        ...reasons.map((r) => r.category).filter((c) => typeof c === 'string' && c.trim() !== ''),
-      ])
-    );
-
-    return {
-      posters: Array.isArray(parsed.posters) ? parsed.posters : [],
-      whyTopics: mergedTopics,
-      reasons,
-      bucketList: Array.isArray(parsed.bucketList) ? parsed.bucketList : [],
-      goals: Array.isArray(parsed.goals) ? parsed.goals : [],
-    };
+    return normalizeMotivationData(JSON.parse(raw));
   } catch {
     return getDefaultMotivationData();
   }
@@ -115,14 +207,117 @@ export function loadMotivationData(): MotivationData {
 
 export function saveMotivationData(data: MotivationData): void {
   if (typeof window === 'undefined') return;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  const nextRaw = JSON.stringify(data);
+  const prevRaw = localStorage.getItem(STORAGE_KEY);
+  if (nextRaw === prevRaw) return;
+
+  const nowIso = new Date().toISOString();
+  localStorage.setItem(STORAGE_KEY, nextRaw);
+  setLocalUpdatedAt('motivation', nowIso);
+  scheduleWorkspacePush('motivation', data, nowIso);
 }
 
+async function migrateEmbeddedImagesToBucket(
+  data: MotivationData
+): Promise<{ updated: MotivationData; changed: boolean }> {
+  if (!isSupabaseConfigured) return { updated: data, changed: false };
+
+  let changed = false;
+
+  const nextPosters = await Promise.all(
+    data.posters.map(async (p) => {
+      if (p.imageUrl && p.imageUrl.startsWith('data:image/')) {
+        const publicUrl = await uploadDataUrlToMotivationStorage(p.imageUrl, 'posters');
+        if (publicUrl) {
+          changed = true;
+          return { ...p, imageUrl: publicUrl };
+        }
+      }
+      return p;
+    })
+  );
+
+  const nextGoals = await Promise.all(
+    data.goals.map(async (g) => {
+      if (g.coverImageUrl && g.coverImageUrl.startsWith('data:image/')) {
+        const publicUrl = await uploadDataUrlToMotivationStorage(g.coverImageUrl, 'goals');
+        if (publicUrl) {
+          changed = true;
+          return { ...g, coverImageUrl: publicUrl };
+        }
+      }
+      return g;
+    })
+  );
+
+  if (!changed) return { updated: data, changed: false };
+  return {
+    updated: {
+      ...data,
+      posters: nextPosters,
+      goals: nextGoals,
+    },
+    changed: true,
+  };
+}
+
+export async function syncMotivationWorkspace(
+  onHydrated: (data: MotivationData) => void
+): Promise<void> {
+  let latest = loadMotivationData();
+
+  await syncWorkspaceOnMount({
+    key: 'motivation',
+    localData: latest,
+    hasLocalContent: hasMotivationContent,
+    normalizeRemote: normalizeMotivationData,
+    writeLocalOnly: (remoteData, updatedAtIso) => {
+      if (typeof window === 'undefined') return;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(remoteData));
+      setLocalUpdatedAt('motivation', updatedAtIso);
+    },
+    onHydrated: (hydrated) => {
+      latest = hydrated;
+      onHydrated(hydrated);
+    },
+  });
+
+  // Migrate any legacy base64 images to Supabase Storage bucket (`motivation-media`)
+  const { updated, changed } = await migrateEmbeddedImagesToBucket(latest);
+  if (changed) {
+    saveMotivationData(updated);
+    onHydrated(updated);
+  }
+}
+
+export async function compressAndUploadMotivationImage(
+  fileOrBlob: Blob,
+  folder: 'posters' | 'goals' = 'posters',
+  maxDimension: number = 960,
+  quality: number = 0.82
+): Promise<string> {
+  const compressedDataUrl = await compressImageToDataUrl(fileOrBlob, maxDimension, quality);
+  if (!isSupabaseConfigured) return compressedDataUrl;
+
+  const publicUrl = await uploadDataUrlToMotivationStorage(compressedDataUrl, folder);
+  return publicUrl || compressedDataUrl;
+}
+
+export { deleteMotivationStorageImage };
+
 export function getGoalProgress(goal: GoalRecord): number {
-  if (goal.status === 'completed') return 100;
-  if (goal.milestones.length === 0) return 0;
-  const done = goal.milestones.filter((m) => m.done).length;
-  return Math.round((done / goal.milestones.length) * 100);
+  if (goal.milestones.length > 0) {
+    const done = goal.milestones.filter((m) => m.done).length;
+    return Math.round((done / goal.milestones.length) * 100);
+  }
+  return goal.status === 'completed' ? 100 : 0;
+}
+
+export function getDreamProgress(dreamId: string, goals: GoalRecord[]): number | null {
+  const linked = goals.filter((g) => g.dreamId === dreamId);
+  if (linked.length === 0) return null;
+  const sum = linked.reduce((acc, g) => acc + getGoalProgress(g), 0);
+  return Math.round(sum / linked.length);
 }
 
 /**

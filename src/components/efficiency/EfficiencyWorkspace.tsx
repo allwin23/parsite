@@ -8,11 +8,6 @@ import {
   ChevronRight,
   Plus,
   Check,
-  Trash2,
-  Search,
-  ChevronDown,
-  ChevronUp,
-  ArrowRightCircle,
   Download,
   Lock,
 } from 'lucide-react';
@@ -27,14 +22,14 @@ import {
   getWeekDays,
   loadParsaveData,
   saveParsaveData,
+  syncParsaveWorkspace,
   type ParsaveData,
-  type TodoPriority,
 } from '../../lib/parsaveStorage';
 import { SideQuest } from './SideQuest';
-
-type TodoScopeFilter = 'today' | 'date' | 'week' | 'all' | 'pending' | 'done';
-
-const CATEGORIES = ['Deep Work', 'Code', 'Health', 'Admin', 'Personal'];
+import { BreakCorner } from '../BreakCorner';
+import { TodoBoard } from './TodoBoard';
+import { RoutineTracker } from './RoutineTracker';
+import { ExerciseTracker } from './ExerciseTracker';
 
 export const EfficiencyWorkspace: React.FC = () => {
   const [data, setData] = useState<ParsaveData>(() => loadParsaveData());
@@ -54,23 +49,16 @@ export const EfficiencyWorkspace: React.FC = () => {
   const [workHoursInput, setWorkHoursInput] = useState<string>('');
   const [workHoursNote, setWorkHoursNote] = useState<string>('');
 
-  // To-Do form & filters
-  const [todoTitle, setTodoTitle] = useState<string>('');
-  const [todoDate, setTodoDate] = useState<string>(() => getLocalDateString());
-  const [todoPriority, setTodoPriority] = useState<TodoPriority>('high');
-  const [todoCategory, setTodoCategory] = useState<string>('Deep Work');
-  const [todoScope, setTodoScope] = useState<TodoScopeFilter>('all');
-  const [todoFilterDate, setTodoFilterDate] = useState<string>(() => getLocalDateString());
-  const [priorityFilter, setPriorityFilter] = useState<'all' | TodoPriority>('all');
-  const [todoSearch, setTodoSearch] = useState<string>('');
-  const [expandedTodoId, setExpandedTodoId] = useState<string | null>(null);
-  const [subtaskDraft, setSubtaskDraft] = useState<string>('');
   const [exportedJson, setExportedJson] = useState<boolean>(false);
 
-  // Persist to localStorage
+  // Persist to localStorage & Supabase
   useEffect(() => {
     saveParsaveData(data);
   }, [data]);
+
+  useEffect(() => {
+    void syncParsaveWorkspace(setData);
+  }, []);
 
   // Keep clock current on focus / minute tick
   useEffect(() => {
@@ -231,48 +219,6 @@ export const EfficiencyWorkspace: React.FC = () => {
     );
   }, [data.hourLogs, selectedDate]);
 
-  // Overdue incomplete tasks count (date < today)
-  const overdueCount = useMemo(
-    () => data.todos.filter((t) => !t.completed && t.date < todayStr).length,
-    [data.todos, todayStr]
-  );
-
-  // Filtered To-Do list
-  const filteredTodos = useMemo(() => {
-    const weekBounds = getWeekDateBounds(now);
-    const priorityRank: Record<TodoPriority, number> = { high: 0, medium: 1, low: 2 };
-
-    return data.todos
-      .filter((t) => {
-        if (todoScope === 'today' && t.date !== todayStr) return false;
-        if (todoScope === 'date' && t.date !== todoFilterDate) return false;
-        if (todoScope === 'week' && (t.date < weekBounds.start || t.date > weekBounds.end)) {
-          return false;
-        }
-        if (todoScope === 'pending' && t.completed) return false;
-        if (todoScope === 'done' && !t.completed) return false;
-
-        const p = t.priority || 'medium';
-        if (priorityFilter !== 'all' && p !== priorityFilter) return false;
-
-        if (todoSearch.trim()) {
-          const q = todoSearch.toLowerCase().trim();
-          const matchesTitle = t.title.toLowerCase().includes(q);
-          const matchesCat = (t.category || '').toLowerCase().includes(q);
-          if (!matchesTitle && !matchesCat) return false;
-        }
-
-        return true;
-      })
-      .sort((a, b) => {
-        if (a.completed !== b.completed) return a.completed ? 1 : -1;
-        const pa = priorityRank[a.priority || 'medium'];
-        const pb = priorityRank[b.priority || 'medium'];
-        if (pa !== pb) return pa - pb;
-        return b.date.localeCompare(a.date);
-      });
-  }, [data.todos, todoScope, todoFilterDate, priorityFilter, todoSearch, todayStr, now]);
-
   // Apply new default targets starting from today (leaving past days locked)
   const handleApplyTargetsFromToday = (e: React.FormEvent) => {
     e.preventDefault();
@@ -372,114 +318,6 @@ export const EfficiencyWorkspace: React.FC = () => {
     }));
     setWorkHoursInput('');
     setWorkHoursNote('');
-  };
-
-  // To-Do Handlers
-  const handleAddTodo = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!todoTitle.trim()) return;
-
-    const item = {
-      id: `todo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      title: todoTitle.trim(),
-      date: todoDate || todayStr,
-      completed: false,
-      priority: todoPriority,
-      category: todoCategory,
-      subtasks: [],
-      createdAt: new Date().toISOString(),
-    };
-
-    setData((prev) => ({
-      ...prev,
-      todos: [item, ...prev.todos],
-    }));
-    setTodoTitle('');
-  };
-
-  const handleToggleTodo = (id: string) => {
-    setData((prev) => ({
-      ...prev,
-      todos: prev.todos.map((t) => (t.id === id ? { ...t, completed: !t.completed } : t)),
-    }));
-  };
-
-  const handleDeleteTodo = (id: string) => {
-    setData((prev) => ({
-      ...prev,
-      todos: prev.todos.filter((t) => t.id !== id),
-    }));
-    if (expandedTodoId === id) setExpandedTodoId(null);
-  };
-
-  const handleCyclePriority = (id: string) => {
-    const order: TodoPriority[] = ['high', 'medium', 'low'];
-    setData((prev) => ({
-      ...prev,
-      todos: prev.todos.map((t) => {
-        if (t.id !== id) return t;
-        const curr = t.priority || 'medium';
-        const next = order[(order.indexOf(curr) + 1) % order.length];
-        return { ...t, priority: next };
-      }),
-    }));
-  };
-
-  const handleAddSubtask = (todoId: string, e: React.FormEvent) => {
-    e.preventDefault();
-    if (!subtaskDraft.trim()) return;
-    const sub = {
-      id: `sub-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-      title: subtaskDraft.trim(),
-      done: false,
-    };
-    setData((prev) => ({
-      ...prev,
-      todos: prev.todos.map((t) =>
-        t.id === todoId ? { ...t, subtasks: [...(t.subtasks || []), sub] } : t
-      ),
-    }));
-    setSubtaskDraft('');
-  };
-
-  const handleToggleSubtask = (todoId: string, subId: string) => {
-    setData((prev) => ({
-      ...prev,
-      todos: prev.todos.map((t) => {
-        if (t.id !== todoId) return t;
-        const updatedSubs = (t.subtasks || []).map((s) =>
-          s.id === subId ? { ...s, done: !s.done } : s
-        );
-        return { ...t, subtasks: updatedSubs };
-      }),
-    }));
-  };
-
-  const handleDeleteSubtask = (todoId: string, subId: string) => {
-    setData((prev) => ({
-      ...prev,
-      todos: prev.todos.map((t) =>
-        t.id === todoId
-          ? { ...t, subtasks: (t.subtasks || []).filter((s) => s.id !== subId) }
-          : t
-      ),
-    }));
-  };
-
-  const handleCarryOverOverdue = () => {
-    setData((prev) => ({
-      ...prev,
-      todos: prev.todos.map((t) =>
-        !t.completed && t.date < todayStr ? { ...t, date: todayStr } : t
-      ),
-    }));
-  };
-
-  const handleClearCompleted = () => {
-    setData((prev) => ({
-      ...prev,
-      todos: prev.todos.filter((t) => !t.completed),
-    }));
   };
 
   const handleExportJson = () => {
@@ -779,8 +617,6 @@ export const EfficiencyWorkspace: React.FC = () => {
                       key={row.day.date}
                       onClick={() => {
                         setSelectedDate(row.day.date);
-                        setTodoDate(row.day.date);
-                        setTodoFilterDate(row.day.date);
                       }}
                       className={`cursor-pointer transition-colors duration-150 ${
                         isSelected
@@ -952,45 +788,44 @@ export const EfficiencyWorkspace: React.FC = () => {
           </div>
         </section>
 
-        {/* Section 02 & 03: Daily Biometrics/Hours Logger + Full To-Do List */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 border-t border-l border-[#262626]">
-          {/* Left 5 Cols: Daily Check-In (Sleep, Protein & Work Hours) */}
-          <section className="lg:col-span-5 bg-[#000000] border-r border-b border-[#262626] p-5 sm:p-7 space-y-5">
-            <div className="flex items-center justify-between gap-3 pb-4 border-b border-[#262626]">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs font-semibold text-[#FF5500]">02</span>
-                  <h2 className="text-base sm:text-lg font-bold text-[#FFFFFF]">
-                    Daily Check-In
-                  </h2>
-                </div>
-                <p className="text-xs text-[#8C8C8C] mt-0.5">
-                  Target for {selectedDate}: {selectedTargets.workHours}h work ·{' '}
-                  {selectedTargets.sleepHours}h sleep · {selectedTargets.proteinGrams}g protein
-                </p>
+        {/* Section 02: Daily Check-In (Clean 3-Column Strip) */}
+        <section className="border border-[#262626] bg-[#000000]">
+          <div className="px-5 py-4 border-b border-[#262626] flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-xs font-semibold text-[#FF5500]">02</span>
+                <h2 className="text-base sm:text-lg font-bold text-[#FFFFFF]">
+                  Daily Check-In
+                </h2>
               </div>
-
-              <div className="flex items-center gap-1.5 shrink-0">
-                <input
-                  type="date"
-                  value={selectedDate}
-                  onChange={(e) => e.target.value && setSelectedDate(e.target.value)}
-                  className="px-2.5 py-1.5 text-xs font-mono bg-[#0A0A0A] border border-[#262626] rounded-[2px] text-[#FFFFFF] focus:outline-none focus:border-[#14B8A6]"
-                />
-                {selectedDate !== todayStr && (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedDate(todayStr)}
-                    className="px-2.5 py-1.5 text-xs font-medium bg-[#FFFFFF] text-[#000000] rounded-[2px] cursor-pointer"
-                  >
-                    Today
-                  </button>
-                )}
-              </div>
+              <p className="text-xs text-[#8C8C8C] mt-0.5">
+                Target for {selectedDate}: {selectedTargets.workHours}h work ·{' '}
+                {selectedTargets.sleepHours}h sleep · {selectedTargets.proteinGrams}g protein
+              </p>
             </div>
 
+            <div className="flex items-center gap-1.5 shrink-0">
+              <input
+                type="date"
+                value={selectedDate}
+                onChange={(e) => e.target.value && setSelectedDate(e.target.value)}
+                className="px-2.5 py-1.5 text-xs font-mono bg-[#0A0A0A] border border-[#262626] rounded-[2px] text-[#FFFFFF] focus:outline-none focus:border-[#14B8A6]"
+              />
+              {selectedDate !== todayStr && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedDate(todayStr)}
+                  className="px-2.5 py-1.5 text-xs font-medium bg-[#FFFFFF] text-[#000000] rounded-[2px] cursor-pointer"
+                >
+                  Today
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 divide-y lg:divide-y-0 lg:divide-x divide-[#262626]">
             {/* Sleep Hours Logger */}
-            <div className="p-4 bg-[#0A0A0A] border border-[#262626] rounded-[2px] space-y-3">
+            <div className="p-5 bg-[#000000] space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-[#FFFFFF] flex items-center gap-1.5">
                   <Moon className="w-3.5 h-3.5 text-[#14B8A6]" strokeWidth={1.5} />
@@ -1010,29 +845,27 @@ export const EfficiencyWorkspace: React.FC = () => {
                 />
               </div>
 
-              <div className="flex items-center gap-2">
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  min="0"
-                  max="24"
-                  step="0.5"
-                  placeholder="Hours slept (e.g. 7.5)"
-                  value={selectedHealth.sleepHours ?? ''}
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    if (v === '') {
-                      setSleepForSelectedDate(null);
-                    } else {
-                      const num = parseFloat(v);
-                      if (!Number.isNaN(num) && num >= 0 && num <= 24) {
-                        setSleepForSelectedDate(num);
-                      }
+              <input
+                type="number"
+                inputMode="decimal"
+                min="0"
+                max="24"
+                step="0.5"
+                placeholder="Hours slept (e.g. 7.5)"
+                value={selectedHealth.sleepHours ?? ''}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (v === '') {
+                    setSleepForSelectedDate(null);
+                  } else {
+                    const num = parseFloat(v);
+                    if (!Number.isNaN(num) && num >= 0 && num <= 24) {
+                      setSleepForSelectedDate(num);
                     }
-                  }}
-                  className="flex-1 min-h-[42px] px-3 text-sm font-mono bg-[#000000] border border-[#262626] rounded-[2px] text-[#FFFFFF] placeholder:text-[#8C8C8C] focus:outline-none focus:border-[#14B8A6]"
-                />
-              </div>
+                  }
+                }}
+                className="w-full min-h-[40px] px-3 text-sm font-mono bg-[#0A0A0A] border border-[#262626] rounded-[2px] text-[#FFFFFF] placeholder:text-[#8C8C8C] focus:outline-none focus:border-[#14B8A6]"
+              />
 
               <div className="grid grid-cols-5 gap-1.5">
                 {[6, 7, 7.5, 8, 9].map((preset) => {
@@ -1042,10 +875,10 @@ export const EfficiencyWorkspace: React.FC = () => {
                       key={preset}
                       type="button"
                       onClick={() => setSleepForSelectedDate(preset)}
-                      className={`min-h-[38px] text-xs font-mono border rounded-[2px] transition-colors duration-150 cursor-pointer ${
+                      className={`min-h-[36px] text-xs font-mono border rounded-[2px] transition-colors duration-150 cursor-pointer ${
                         active
                           ? 'bg-[#FFFFFF] text-[#000000] border-[#FFFFFF] font-semibold'
-                          : 'bg-[#000000] text-[#E5E5E5] border-[#262626] hover:border-[#14B8A6]'
+                          : 'bg-[#0A0A0A] text-[#E5E5E5] border-[#262626] hover:border-[#14B8A6]'
                       }`}
                     >
                       {preset}h
@@ -1056,7 +889,7 @@ export const EfficiencyWorkspace: React.FC = () => {
             </div>
 
             {/* Protein Intake Logger */}
-            <div className="p-4 bg-[#0A0A0A] border border-[#262626] rounded-[2px] space-y-3">
+            <div className="p-5 bg-[#000000] space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-[#FFFFFF] flex items-center gap-1.5">
                   <Dumbbell className="w-3.5 h-3.5 text-[#FF5500]" strokeWidth={1.5} />
@@ -1096,13 +929,13 @@ export const EfficiencyWorkspace: React.FC = () => {
                       }
                     }
                   }}
-                  className="flex-1 min-h-[42px] px-3 text-sm font-mono bg-[#000000] border border-[#262626] rounded-[2px] text-[#FFFFFF] placeholder:text-[#8C8C8C] focus:outline-none focus:border-[#14B8A6]"
+                  className="flex-1 min-h-[40px] px-3 text-sm font-mono bg-[#0A0A0A] border border-[#262626] rounded-[2px] text-[#FFFFFF] placeholder:text-[#8C8C8C] focus:outline-none focus:border-[#14B8A6]"
                 />
                 {selectedHealth.proteinGrams !== null && selectedHealth.proteinGrams > 0 && (
                   <button
                     type="button"
                     onClick={() => setProteinForSelectedDate(0)}
-                    className="min-h-[42px] px-3 text-xs border border-[#262626] text-[#8C8C8C] hover:text-[#FF5500] hover:border-[#FF5500] rounded-[2px] cursor-pointer"
+                    className="min-h-[40px] px-3 text-xs border border-[#262626] text-[#8C8C8C] hover:text-[#FF5500] hover:border-[#FF5500] rounded-[2px] cursor-pointer"
                   >
                     Reset
                   </button>
@@ -1115,7 +948,7 @@ export const EfficiencyWorkspace: React.FC = () => {
                     key={delta}
                     type="button"
                     onClick={() => addProteinDelta(delta)}
-                    className="min-h-[38px] text-xs font-mono bg-[#000000] text-[#E5E5E5] border border-[#262626] hover:border-[#FF5500] hover:text-[#FFFFFF] rounded-[2px] transition-colors duration-150 cursor-pointer"
+                    className="min-h-[36px] text-xs font-mono bg-[#0A0A0A] text-[#E5E5E5] border border-[#262626] hover:border-[#FF5500] hover:text-[#FFFFFF] rounded-[2px] transition-colors duration-150 cursor-pointer"
                   >
                     +{delta}g
                   </button>
@@ -1126,7 +959,7 @@ export const EfficiencyWorkspace: React.FC = () => {
             {/* Quick Work Hours Log (Synced with Parsave) */}
             <form
               onSubmit={handleLogWorkHours}
-              className="p-4 bg-[#0A0A0A] border border-[#262626] rounded-[2px] space-y-3"
+              className="p-5 bg-[#000000] flex flex-col justify-between gap-3"
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-[#FFFFFF] flex items-center gap-1.5">
@@ -1149,398 +982,37 @@ export const EfficiencyWorkspace: React.FC = () => {
                   placeholder="Hours (e.g. 10)"
                   value={workHoursInput}
                   onChange={(e) => setWorkHoursInput(e.target.value)}
-                  className="w-32 min-h-[42px] px-3 text-sm font-mono bg-[#000000] border border-[#262626] rounded-[2px] text-[#FFFFFF] placeholder:text-[#8C8C8C] focus:outline-none focus:border-[#14B8A6]"
+                  className="w-28 min-h-[40px] px-3 text-sm font-mono bg-[#0A0A0A] border border-[#262626] rounded-[2px] text-[#FFFFFF] placeholder:text-[#8C8C8C] focus:outline-none focus:border-[#14B8A6]"
                 />
                 <input
                   type="text"
                   placeholder="Note (optional)"
                   value={workHoursNote}
                   onChange={(e) => setWorkHoursNote(e.target.value)}
-                  className="flex-1 min-w-0 min-h-[42px] px-3 text-xs bg-[#000000] border border-[#262626] rounded-[2px] text-[#FFFFFF] placeholder:text-[#8C8C8C] focus:outline-none focus:border-[#14B8A6]"
+                  className="flex-1 min-w-0 min-h-[40px] px-3 text-xs bg-[#0A0A0A] border border-[#262626] rounded-[2px] text-[#FFFFFF] placeholder:text-[#8C8C8C] focus:outline-none focus:border-[#14B8A6]"
                 />
               </div>
 
               <button
                 type="submit"
-                className="w-full min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-[#FFFFFF] hover:bg-[#FF5500] text-[#000000] hover:text-[#FFFFFF] text-xs font-semibold rounded-[2px] transition-colors duration-150 cursor-pointer"
+                className="w-full min-h-[40px] inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-[#FFFFFF] hover:bg-[#FF5500] text-[#000000] hover:text-[#FFFFFF] text-xs font-semibold rounded-[2px] transition-colors duration-150 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" strokeWidth={2} />
                 <span>Add Work Hours</span>
               </button>
             </form>
-          </section>
+          </div>
+        </section>
 
-          {/* Right 7 Cols: Best-in-Class To-Do List */}
-          <section className="lg:col-span-7 bg-[#000000] border-r border-b border-[#262626] p-5 sm:p-7 flex flex-col">
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#262626]">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs font-semibold text-[#FF5500]">03</span>
-                  <h2 className="text-base sm:text-lg font-bold text-[#FFFFFF]">
-                    To-Do List
-                  </h2>
-                </div>
-                <p className="text-xs text-[#8C8C8C] mt-0.5">
-                  Priorities, categories, subtasks, and overdue carryover — powers Work Efficiency.
-                </p>
-              </div>
-
-              <div className="text-right shrink-0">
-                <div className="text-[11px] text-[#8C8C8C]">Work Efficiency</div>
-                <div className="font-mono text-base font-bold text-[#14B8A6]">
-                  {overallStats.workEfficiency !== null
-                    ? `${overallStats.workEfficiency}%`
-                    : '—'}
-                </div>
-              </div>
-            </div>
-
-            {/* Rich Add Task Form */}
-            <form onSubmit={handleAddTodo} className="py-4 border-b border-[#262626] space-y-2.5">
-              <div className="flex flex-col sm:flex-row gap-2">
-                <input
-                  type="text"
-                  required
-                  placeholder="What needs to get done?"
-                  value={todoTitle}
-                  onChange={(e) => setTodoTitle(e.target.value)}
-                  className="flex-1 min-h-[42px] px-3.5 text-sm bg-[#0A0A0A] border border-[#262626] rounded-[2px] text-[#FFFFFF] placeholder:text-[#8C8C8C] focus:outline-none focus:border-[#14B8A6]"
-                />
-                <button
-                  type="submit"
-                  className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-5 bg-[#FFFFFF] hover:bg-[#FF5500] text-[#000000] hover:text-[#FFFFFF] text-xs font-semibold rounded-[2px] transition-colors duration-150 cursor-pointer shrink-0"
-                >
-                  <Plus className="w-4 h-4" strokeWidth={2} />
-                  <span>Add Task</span>
-                </button>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                <select
-                  value={todoPriority}
-                  onChange={(e) => setTodoPriority(e.target.value as TodoPriority)}
-                  className="min-h-[38px] px-2.5 text-xs bg-[#0A0A0A] border border-[#262626] rounded-[2px] text-[#FFFFFF] focus:outline-none focus:border-[#14B8A6]"
-                  aria-label="Priority"
-                >
-                  <option value="high">Priority: High</option>
-                  <option value="medium">Priority: Medium</option>
-                  <option value="low">Priority: Low</option>
-                </select>
-
-                <select
-                  value={todoCategory}
-                  onChange={(e) => setTodoCategory(e.target.value)}
-                  className="min-h-[38px] px-2.5 text-xs bg-[#0A0A0A] border border-[#262626] rounded-[2px] text-[#FFFFFF] focus:outline-none focus:border-[#14B8A6]"
-                  aria-label="Category"
-                >
-                  {CATEGORIES.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat}
-                    </option>
-                  ))}
-                </select>
-
-                <input
-                  type="date"
-                  required
-                  value={todoDate}
-                  onChange={(e) => setTodoDate(e.target.value)}
-                  className="min-h-[38px] px-2.5 text-xs font-mono bg-[#0A0A0A] border border-[#262626] rounded-[2px] text-[#FFFFFF] focus:outline-none focus:border-[#14B8A6]"
-                  aria-label="Task date"
-                />
-              </div>
-            </form>
-
-            {/* Filter & Search Toolbar */}
-            <div className="py-3.5 border-b border-[#262626] space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {(['today', 'date', 'week', 'all', 'pending', 'done'] as TodoScopeFilter[]).map(
-                    (tab) => (
-                      <button
-                        key={tab}
-                        type="button"
-                        onClick={() => setTodoScope(tab)}
-                        className={`min-h-[34px] px-2.5 text-xs font-medium rounded-[2px] border transition-colors duration-150 cursor-pointer capitalize ${
-                          todoScope === tab
-                            ? 'bg-[#FFFFFF] text-[#000000] border-[#FFFFFF] font-semibold'
-                            : 'bg-transparent text-[#8C8C8C] border-[#262626] hover:text-[#FFFFFF] hover:border-[#14B8A6]'
-                        }`}
-                      >
-                        {tab === 'date' ? 'By Date' : tab}
-                      </button>
-                    )
-                  )}
-
-                  <input
-                    type="date"
-                    value={todoFilterDate}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      if (!val) return;
-                      setTodoFilterDate(val);
-                      setTodoDate(val);
-                      setTodoScope('date');
-                    }}
-                    className={`min-h-[34px] px-2.5 text-xs font-mono rounded-[2px] border transition-colors duration-150 focus:outline-none focus:border-[#14B8A6] ${
-                      todoScope === 'date'
-                        ? 'bg-[#0A0A0A] border-[#14B8A6] text-[#FFFFFF]'
-                        : 'bg-[#0A0A0A] border-[#262626] text-[#8C8C8C]'
-                    }`}
-                    title="Filter tasks by specific date"
-                    aria-label="Filter tasks by date"
-                  />
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  {overdueCount > 0 && (
-                    <button
-                      type="button"
-                      onClick={handleCarryOverOverdue}
-                      className="min-h-[34px] inline-flex items-center gap-1 px-2.5 text-xs font-medium border border-[#FF5500] text-[#FF5500] hover:bg-[#FF5500] hover:text-[#FFFFFF] rounded-[2px] transition-colors duration-150 cursor-pointer"
-                      title="Move incomplete past tasks to today"
-                    >
-                      <ArrowRightCircle className="w-3.5 h-3.5" strokeWidth={1.5} />
-                      <span>Move {overdueCount} overdue to today</span>
-                    </button>
-                  )}
-                  {overallStats.tasksDone > 0 && (
-                    <button
-                      type="button"
-                      onClick={handleClearCompleted}
-                      className="min-h-[34px] px-2.5 text-xs text-[#8C8C8C] hover:text-[#FF5500] border border-[#262626] rounded-[2px] cursor-pointer"
-                    >
-                      Clear done
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex flex-col sm:flex-row gap-2">
-                <div className="relative flex-1">
-                  <Search
-                    className="w-3.5 h-3.5 absolute left-3 top-2.5 text-[#8C8C8C] pointer-events-none"
-                    strokeWidth={1.5}
-                  />
-                  <input
-                    type="text"
-                    placeholder="Filter tasks or categories..."
-                    value={todoSearch}
-                    onChange={(e) => setTodoSearch(e.target.value)}
-                    className="w-full pl-8 pr-3 py-2 text-xs bg-[#0A0A0A] border border-[#262626] rounded-[2px] text-[#FFFFFF] placeholder:text-[#8C8C8C] focus:outline-none focus:border-[#14B8A6]"
-                  />
-                </div>
-
-                <select
-                  value={priorityFilter}
-                  onChange={(e) =>
-                    setPriorityFilter(e.target.value as 'all' | TodoPriority)
-                  }
-                  className="px-3 py-2 text-xs bg-[#0A0A0A] border border-[#262626] rounded-[2px] text-[#FFFFFF] focus:outline-none focus:border-[#14B8A6]"
-                  aria-label="Filter by priority"
-                >
-                  <option value="all">All priorities</option>
-                  <option value="high">High only</option>
-                  <option value="medium">Medium only</option>
-                  <option value="low">Low only</option>
-                </select>
-              </div>
-            </div>
-
-            {/* Tasks Checklist */}
-            <div className="pt-4 flex-1">
-              {filteredTodos.length === 0 ? (
-                <div className="p-6 border border-[#262626] bg-[#0A0A0A] text-xs text-[#8C8C8C]">
-                  {data.todos.length === 0
-                    ? 'No tasks added yet. Add your first task above to start measuring Work Efficiency.'
-                    : todoScope === 'date'
-                    ? `No tasks logged for ${todoFilterDate}.`
-                    : 'No tasks match the selected filters.'}
-                </div>
-              ) : (
-                <div className="divide-y divide-[#262626] border border-[#262626] max-h-[520px] overflow-y-auto">
-                  {filteredTodos.map((item) => {
-                    const p = item.priority || 'medium';
-                    const subtasks = item.subtasks || [];
-                    const subDone = subtasks.filter((s) => s.done).length;
-                    const isExpanded = expandedTodoId === item.id;
-                    const isOverdue = !item.completed && item.date < todayStr;
-
-                    const priorityDotColor =
-                      p === 'high'
-                        ? 'bg-[#FF5500]'
-                        : p === 'medium'
-                        ? 'bg-[#FFFFFF]'
-                        : 'bg-[#8C8C8C]';
-
-                    return (
-                      <div key={item.id} className="bg-[#000000] hover:bg-[#0A0A0A]">
-                        <div className="px-3 py-2.5 flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 min-w-0 flex-1">
-                            <button
-                              type="button"
-                              onClick={() => handleToggleTodo(item.id)}
-                              className="min-w-[38px] min-h-[38px] flex items-center justify-center cursor-pointer shrink-0"
-                              aria-label={`Mark "${item.title}" as ${
-                                item.completed ? 'pending' : 'completed'
-                              }`}
-                            >
-                              <span
-                                className={`w-4 h-4 rounded-[2px] border flex items-center justify-center transition-colors duration-150 ${
-                                  item.completed
-                                    ? 'bg-[#14B8A6] border-[#14B8A6] text-[#000000]'
-                                    : 'border-[#8C8C8C] bg-transparent'
-                                }`}
-                              >
-                                {item.completed && <Check className="w-3 h-3" strokeWidth={2.5} />}
-                              </span>
-                            </button>
-
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => handleCyclePriority(item.id)}
-                                  className="p-1 cursor-pointer shrink-0"
-                                  title={`Priority: ${p} (click to cycle)`}
-                                >
-                                  <span className={`block w-2 h-2 ${priorityDotColor}`} />
-                                </button>
-                                <span
-                                  onClick={() => handleToggleTodo(item.id)}
-                                  className={`text-[13px] sm:text-sm truncate cursor-pointer ${
-                                    item.completed
-                                      ? 'line-through text-[#8C8C8C]'
-                                      : 'text-[#FFFFFF] font-medium'
-                                  }`}
-                                >
-                                  {item.title}
-                                </span>
-                              </div>
-
-                              <div className="flex flex-wrap items-center gap-2 mt-0.5 pl-4 text-[11px]">
-                                {item.category && (
-                                  <span className="text-[#14B8A6]">{item.category}</span>
-                                )}
-                                <span
-                                  className={`font-mono ${
-                                    isOverdue ? 'text-[#FF5500]' : 'text-[#8C8C8C]'
-                                  }`}
-                                >
-                                  {item.date}
-                                  {isOverdue ? ' · overdue' : ''}
-                                </span>
-                                {subtasks.length > 0 && (
-                                  <span className="font-mono text-[#8C8C8C]">
-                                    · {subDone}/{subtasks.length} steps
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-1 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setExpandedTodoId(isExpanded ? null : item.id);
-                                setSubtaskDraft('');
-                              }}
-                              className="min-w-[36px] min-h-[36px] flex items-center justify-center text-[#8C8C8C] hover:text-[#FFFFFF] cursor-pointer"
-                              title="Subtasks"
-                            >
-                              {isExpanded ? (
-                                <ChevronUp className="w-4 h-4" strokeWidth={1.5} />
-                              ) : (
-                                <ChevronDown className="w-4 h-4" strokeWidth={1.5} />
-                              )}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteTodo(item.id)}
-                              className="min-w-[36px] min-h-[36px] flex items-center justify-center text-[#8C8C8C] hover:text-[#FF5500] cursor-pointer"
-                              title="Delete task"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
-                            </button>
-                          </div>
-                        </div>
-
-                        {isExpanded && (
-                          <div className="px-4 pb-3 pt-2 bg-[#0A0A0A] border-t border-[#262626] space-y-2">
-                            {subtasks.length > 0 && (
-                              <div className="space-y-1">
-                                {subtasks.map((sub) => (
-                                  <div
-                                    key={sub.id}
-                                    className="flex items-center justify-between gap-2 py-1"
-                                  >
-                                    <button
-                                      type="button"
-                                      onClick={() => handleToggleSubtask(item.id, sub.id)}
-                                      className="flex items-center gap-2.5 text-left min-w-0 flex-1 cursor-pointer"
-                                    >
-                                      <span
-                                        className={`w-3.5 h-3.5 rounded-[2px] border flex items-center justify-center shrink-0 ${
-                                          sub.done
-                                            ? 'bg-[#14B8A6] border-[#14B8A6] text-[#000000]'
-                                            : 'border-[#8C8C8C]'
-                                        }`}
-                                      >
-                                        {sub.done && (
-                                          <Check className="w-2.5 h-2.5" strokeWidth={2.5} />
-                                        )}
-                                      </span>
-                                      <span
-                                        className={`text-xs truncate ${
-                                          sub.done
-                                            ? 'line-through text-[#8C8C8C]'
-                                            : 'text-[#E5E5E5]'
-                                        }`}
-                                      >
-                                        {sub.title}
-                                      </span>
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleDeleteSubtask(item.id, sub.id)}
-                                      className="p-1 text-[#8C8C8C] hover:text-[#FF5500] cursor-pointer"
-                                    >
-                                      <Trash2 className="w-3 h-3" strokeWidth={1.5} />
-                                    </button>
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-
-                            <form
-                              onSubmit={(e) => handleAddSubtask(item.id, e)}
-                              className="flex items-center gap-2"
-                            >
-                              <input
-                                type="text"
-                                placeholder="Add subtask step..."
-                                value={subtaskDraft}
-                                onChange={(e) => setSubtaskDraft(e.target.value)}
-                                className="flex-1 px-2.5 py-1.5 text-xs bg-[#000000] border border-[#262626] rounded-[2px] text-[#FFFFFF] placeholder:text-[#8C8C8C] focus:outline-none focus:border-[#14B8A6]"
-                              />
-                              <button
-                                type="submit"
-                                className="px-3 py-1.5 text-xs font-semibold bg-[#FFFFFF] hover:bg-[#FF5500] text-[#000000] hover:text-[#FFFFFF] rounded-[2px] cursor-pointer"
-                              >
-                                Add
-                              </button>
-                            </form>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </section>
-        </div>
+        {/* Section 03: Clean Google-Tasks-Style To-Do List */}
+        <TodoBoard
+          todos={data.todos}
+          todoLists={data.todoLists}
+          workEfficiency={overallStats.workEfficiency}
+          now={now}
+          onChangeTodos={(todos) => setData((prev) => ({ ...prev, todos }))}
+          onChangeLists={(todoLists) => setData((prev) => ({ ...prev, todoLists }))}
+        />
 
         {/* Section 04: Side Quest (Simple Folder-Based To-Do List, Separate from Work Efficiency) */}
         <SideQuest
@@ -1548,6 +1020,32 @@ export const EfficiencyWorkspace: React.FC = () => {
           onChange={(sideQuestFolders) =>
             setData((prev) => ({ ...prev, sideQuestFolders }))
           }
+        />
+
+        {/* Section 05: Break Corner (Days Since Last Break & Break Kind Log) */}
+        <BreakCorner
+          breakLogs={data.breakLogs}
+          onChange={(breakLogs) => setData((prev) => ({ ...prev, breakLogs }))}
+          now={now}
+          sectionNumber="05"
+        />
+
+        {/* Section 06: Routine Tracker (Daily Follow/Miss Days & Flame Streaks) */}
+        <RoutineTracker
+          routines={data.routines}
+          onChange={(routines) => setData((prev) => ({ ...prev, routines }))}
+          now={now}
+          sectionNumber="06"
+        />
+
+        {/* Section 07: Exercise Tracker (Learnt Exercises + Daily Reps/Min/Sets Logs) */}
+        <ExerciseTracker
+          exercises={data.exercises}
+          exerciseLogs={data.exerciseLogs}
+          onChangeExercises={(exercises) => setData((prev) => ({ ...prev, exercises }))}
+          onChangeLogs={(exerciseLogs) => setData((prev) => ({ ...prev, exerciseLogs }))}
+          now={now}
+          sectionNumber="07"
         />
       </main>
     </div>

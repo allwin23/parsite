@@ -1,3 +1,9 @@
+import {
+  scheduleWorkspacePush,
+  setLocalUpdatedAt,
+  syncWorkspaceOnMount,
+} from './workspaceSync';
+
 export interface ParsaveHourLog {
   id: string;
   date: string; // YYYY-MM-DD
@@ -34,7 +40,11 @@ export interface TodoSubtask {
 export interface ParsaveTodoItem {
   id: string;
   title: string;
-  date: string; // YYYY-MM-DD
+  date: string; // YYYY-MM-DD or '' for No Date
+  deadline?: string; // Optional YYYY-MM-DD deadline
+  listName?: string; // Custom list name (defaults to 'My Tasks')
+  notes?: string;
+  starred?: boolean;
   completed: boolean;
   priority?: TodoPriority;
   category?: string;
@@ -68,6 +78,57 @@ export interface SideQuestFolder {
   createdAt: string;
 }
 
+export interface ParsaveBreakLog {
+  id: string;
+  date: string; // YYYY-MM-DD
+  kind: string;
+  durationDays?: number;
+  note: string;
+  createdAt: string;
+}
+
+export interface RoutineItem {
+  id: string;
+  title: string;
+  category?: string;
+  startDate: string; // YYYY-MM-DD
+  completedDates: string[]; // YYYY-MM-DD
+  missedDates?: string[]; // optional explicit missed marks (e.g. for today)
+  createdAt: string;
+}
+
+export type ExerciseMetricUnit =
+  | 'reps'
+  | 'min'
+  | 'sec'
+  | 'sets'
+  | 'km'
+  | 'steps'
+  | 'cal'
+  | 'kg';
+
+export interface ExerciseLibraryItem {
+  id: string;
+  name: string;
+  category: string;
+  defaultUnit: ExerciseMetricUnit;
+  note?: string;
+  createdAt: string;
+}
+
+export interface ExerciseLogEntry {
+  id: string;
+  exerciseId: string;
+  exerciseName: string;
+  date: string; // YYYY-MM-DD
+  value: number;
+  unit: ExerciseMetricUnit;
+  sets?: number;
+  weightKg?: number;
+  note?: string;
+  createdAt: string;
+}
+
 export interface ParsaveData {
   startDate: string; // YYYY-MM-DD
   isAutoStreakActive: boolean;
@@ -79,7 +140,12 @@ export interface ParsaveData {
   creditLogs: ParsaveCreditLog[];
   dependabilityItems: ParsaveDependabilityItem[];
   todos: ParsaveTodoItem[];
+  todoLists: string[];
   sideQuestFolders: SideQuestFolder[];
+  breakLogs: ParsaveBreakLog[];
+  routines: RoutineItem[];
+  exercises: ExerciseLibraryItem[];
+  exerciseLogs: ExerciseLogEntry[];
   dailyHealth: Record<string, DailyHealthEntry>;
   notepad: string;
 }
@@ -225,7 +291,12 @@ export function getDefaultParsaveData(): ParsaveData {
     creditLogs: [],
     dependabilityItems: [],
     todos: [],
+    todoLists: ['My Tasks'],
     sideQuestFolders: [],
+    breakLogs: [],
+    routines: [],
+    exercises: [],
+    exerciseLogs: [],
     dailyHealth: {},
     notepad: '',
   };
@@ -254,6 +325,113 @@ function findEarliestDate(parsed: Partial<ParsaveData>, fallback: string): strin
   return dates[0];
 }
 
+export function normalizeParsaveData(rawInput: unknown): ParsaveData {
+  const parsed =
+    rawInput && typeof rawInput === 'object' ? (rawInput as Partial<ParsaveData>) : {};
+  const today = getLocalDateString();
+
+  const dailyTargetHours =
+    typeof parsed.dailyTargetHours === 'number' && parsed.dailyTargetHours > 0
+      ? parsed.dailyTargetHours
+      : 8;
+  const dailySleepTarget =
+    typeof parsed.dailySleepTarget === 'number' && parsed.dailySleepTarget > 0
+      ? parsed.dailySleepTarget
+      : 8;
+  const dailyProteinTarget =
+    typeof parsed.dailyProteinTarget === 'number' && parsed.dailyProteinTarget > 0
+      ? parsed.dailyProteinTarget
+      : 120;
+
+  let targetHistory: DailyTargetSnapshot[] = [];
+  if (Array.isArray(parsed.targetHistory) && parsed.targetHistory.length > 0) {
+    targetHistory = [...parsed.targetHistory].sort((a, b) =>
+      a.effectiveFrom.localeCompare(b.effectiveFrom)
+    );
+  } else {
+    const earliest = findEarliestDate(parsed, today);
+    targetHistory = [
+      {
+        effectiveFrom: earliest,
+        workHours: dailyTargetHours,
+        sleepHours: dailySleepTarget,
+        proteinGrams: dailyProteinTarget,
+      },
+    ];
+  }
+
+  const todos: ParsaveTodoItem[] = Array.isArray(parsed.todos)
+    ? parsed.todos.map((t) => ({
+        ...t,
+        date: typeof t.date === 'string' ? t.date : '',
+        listName:
+          typeof t.listName === 'string' && t.listName.trim()
+            ? t.listName.trim()
+            : 'My Tasks',
+      }))
+    : [];
+
+  const storedLists = Array.isArray(parsed.todoLists)
+    ? parsed.todoLists.filter((l): l is string => typeof l === 'string' && l.trim() !== '')
+    : ['My Tasks'];
+  const mergedTodoLists = Array.from(
+    new Set([
+      'My Tasks',
+      ...storedLists,
+      ...todos.map((t) => t.listName || 'My Tasks'),
+    ])
+  );
+
+  return {
+    startDate: parsed.startDate || today,
+    isAutoStreakActive:
+      typeof parsed.isAutoStreakActive === 'boolean' ? parsed.isAutoStreakActive : true,
+    dailyTargetHours,
+    dailySleepTarget,
+    dailyProteinTarget,
+    targetHistory,
+    hourLogs: Array.isArray(parsed.hourLogs) ? parsed.hourLogs : [],
+    creditLogs: Array.isArray(parsed.creditLogs) ? parsed.creditLogs : [],
+    dependabilityItems: Array.isArray(parsed.dependabilityItems)
+      ? parsed.dependabilityItems
+      : [],
+    todos,
+    todoLists: mergedTodoLists,
+    sideQuestFolders: Array.isArray(parsed.sideQuestFolders) ? parsed.sideQuestFolders : [],
+    breakLogs: Array.isArray(parsed.breakLogs) ? parsed.breakLogs : [],
+    routines: Array.isArray(parsed.routines)
+      ? parsed.routines.map((r) => ({
+          ...r,
+          startDate: typeof r.startDate === 'string' && r.startDate ? r.startDate : today,
+          completedDates: Array.isArray(r.completedDates) ? r.completedDates : [],
+          missedDates: Array.isArray(r.missedDates) ? r.missedDates : [],
+        }))
+      : [],
+    exercises: Array.isArray(parsed.exercises) ? parsed.exercises : [],
+    exerciseLogs: Array.isArray(parsed.exerciseLogs) ? parsed.exerciseLogs : [],
+    dailyHealth:
+      parsed.dailyHealth && typeof parsed.dailyHealth === 'object' ? parsed.dailyHealth : {},
+    notepad: typeof parsed.notepad === 'string' ? parsed.notepad : '',
+  };
+}
+
+export function hasParsaveContent(data: ParsaveData): boolean {
+  return (
+    data.hourLogs.length > 0 ||
+    data.creditLogs.length > 0 ||
+    data.dependabilityItems.length > 0 ||
+    data.todos.length > 0 ||
+    data.todoLists.length > 1 ||
+    data.sideQuestFolders.length > 0 ||
+    data.breakLogs.length > 0 ||
+    data.routines.length > 0 ||
+    data.exercises.length > 0 ||
+    data.exerciseLogs.length > 0 ||
+    Object.keys(data.dailyHealth).length > 0 ||
+    data.notepad.trim().length > 0
+  );
+}
+
 export function loadParsaveData(): ParsaveData {
   if (typeof window === 'undefined') return getDefaultParsaveData();
   try {
@@ -263,58 +441,7 @@ export function loadParsaveData(): ParsaveData {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
       return initial;
     }
-    const parsed = JSON.parse(raw) as Partial<ParsaveData>;
-    const today = getLocalDateString();
-
-    const dailyTargetHours =
-      typeof parsed.dailyTargetHours === 'number' && parsed.dailyTargetHours > 0
-        ? parsed.dailyTargetHours
-        : 8;
-    const dailySleepTarget =
-      typeof parsed.dailySleepTarget === 'number' && parsed.dailySleepTarget > 0
-        ? parsed.dailySleepTarget
-        : 8;
-    const dailyProteinTarget =
-      typeof parsed.dailyProteinTarget === 'number' && parsed.dailyProteinTarget > 0
-        ? parsed.dailyProteinTarget
-        : 120;
-
-    let targetHistory: DailyTargetSnapshot[] = [];
-    if (Array.isArray(parsed.targetHistory) && parsed.targetHistory.length > 0) {
-      targetHistory = [...parsed.targetHistory].sort((a, b) =>
-        a.effectiveFrom.localeCompare(b.effectiveFrom)
-      );
-    } else {
-      const earliest = findEarliestDate(parsed, today);
-      targetHistory = [
-        {
-          effectiveFrom: earliest,
-          workHours: dailyTargetHours,
-          sleepHours: dailySleepTarget,
-          proteinGrams: dailyProteinTarget,
-        },
-      ];
-    }
-
-    return {
-      startDate: parsed.startDate || today,
-      isAutoStreakActive:
-        typeof parsed.isAutoStreakActive === 'boolean' ? parsed.isAutoStreakActive : true,
-      dailyTargetHours,
-      dailySleepTarget,
-      dailyProteinTarget,
-      targetHistory,
-      hourLogs: Array.isArray(parsed.hourLogs) ? parsed.hourLogs : [],
-      creditLogs: Array.isArray(parsed.creditLogs) ? parsed.creditLogs : [],
-      dependabilityItems: Array.isArray(parsed.dependabilityItems)
-        ? parsed.dependabilityItems
-        : [],
-      todos: Array.isArray(parsed.todos) ? parsed.todos : [],
-      sideQuestFolders: Array.isArray(parsed.sideQuestFolders) ? parsed.sideQuestFolders : [],
-      dailyHealth:
-        parsed.dailyHealth && typeof parsed.dailyHealth === 'object' ? parsed.dailyHealth : {},
-      notepad: typeof parsed.notepad === 'string' ? parsed.notepad : '',
-    };
+    return normalizeParsaveData(JSON.parse(raw));
   } catch {
     return getDefaultParsaveData();
   }
@@ -322,7 +449,29 @@ export function loadParsaveData(): ParsaveData {
 
 export function saveParsaveData(data: ParsaveData): void {
   if (typeof window === 'undefined') return;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  const nextRaw = JSON.stringify(data);
+  const prevRaw = localStorage.getItem(STORAGE_KEY);
+  if (nextRaw === prevRaw) return;
+
+  const nowIso = new Date().toISOString();
+  localStorage.setItem(STORAGE_KEY, nextRaw);
+  setLocalUpdatedAt('parsave', nowIso);
+  scheduleWorkspacePush('parsave', data, nowIso);
+}
+
+export function syncParsaveWorkspace(onHydrated: (data: ParsaveData) => void): Promise<void> {
+  return syncWorkspaceOnMount({
+    key: 'parsave',
+    localData: loadParsaveData(),
+    hasLocalContent: hasParsaveContent,
+    normalizeRemote: normalizeParsaveData,
+    writeLocalOnly: (remoteData, updatedAtIso) => {
+      if (typeof window === 'undefined') return;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(remoteData));
+      setLocalUpdatedAt('parsave', updatedAtIso);
+    },
+    onHydrated,
+  });
 }
 
 /**
@@ -404,6 +553,66 @@ export function calculateStreakDays(startDateStr: string, now: Date = new Date()
   const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
   const diffDays = Math.floor((todayUtc - startUtc) / 86_400_000);
   return diffDays >= 0 ? diffDays + 1 : 0;
+}
+
+export function calculateDaysSinceDate(dateStr: string, now: Date = new Date()): number | null {
+  const parts = dateStr.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
+  const targetUtc = Date.UTC(parts[0], parts[1] - 1, parts[2]);
+  const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.floor((todayUtc - targetUtc) / 86_400_000);
+}
+
+export interface BreakStreakStats {
+  lastBreak: ParsaveBreakLog | null;
+  daysSinceLastBreak: number | null;
+  longestGapDays: number | null;
+  totalBreaks: number;
+}
+
+export function getBreakStreakStats(
+  breakLogs: ParsaveBreakLog[],
+  now: Date = new Date()
+): BreakStreakStats {
+  const todayStr = getLocalDateString(now);
+  const pastOrToday = [...breakLogs]
+    .filter((b) => b.date <= todayStr)
+    .sort((a, b) => {
+      const dateCmp = b.date.localeCompare(a.date);
+      if (dateCmp !== 0) return dateCmp;
+      return b.createdAt.localeCompare(a.createdAt);
+    });
+
+  if (pastOrToday.length === 0) {
+    return {
+      lastBreak: null,
+      daysSinceLastBreak: null,
+      longestGapDays: null,
+      totalBreaks: breakLogs.length,
+    };
+  }
+
+  const lastBreak = pastOrToday[0];
+  const daysSinceLastBreak = calculateDaysSinceDate(lastBreak.date, now);
+
+  let longestGapDays = daysSinceLastBreak ?? 0;
+  for (let i = 0; i < pastOrToday.length - 1; i++) {
+    const newerParts = pastOrToday[i].date.split('-').map(Number);
+    const olderParts = pastOrToday[i + 1].date.split('-').map(Number);
+    if (newerParts.length === 3 && olderParts.length === 3) {
+      const newerUtc = Date.UTC(newerParts[0], newerParts[1] - 1, newerParts[2]);
+      const olderUtc = Date.UTC(olderParts[0], olderParts[1] - 1, olderParts[2]);
+      const gap = Math.floor((newerUtc - olderUtc) / 86_400_000);
+      if (gap > longestGapDays) longestGapDays = gap;
+    }
+  }
+
+  return {
+    lastBreak,
+    daysSinceLastBreak,
+    longestGapDays,
+    totalBreaks: breakLogs.length,
+  };
 }
 
 export function computeDayRowStats(
@@ -650,5 +859,106 @@ export function computeStatsByDatePrefix(
     creditsCount: credits.length,
     dependabilityCount: deps.length,
     dependabilityPoints,
+  };
+}
+
+export interface RoutineStats {
+  currentStreak: number;
+  bestStreak: number;
+  doneToday: boolean;
+  missedToday: boolean;
+  effectiveStart: string;
+  followedDays: string[]; // newest first
+  missedDays: string[]; // newest first
+  adherenceRate: number | null;
+}
+
+function addDaysToDateStr(dateStr: string, deltaDays: number): string {
+  const parts = dateStr.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return dateStr;
+  const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + deltaDays));
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function computeRoutineStats(
+  routine: RoutineItem,
+  now: Date = new Date()
+): RoutineStats {
+  const todayStr = getLocalDateString(now);
+  const completedValid = Array.from(
+    new Set(routine.completedDates.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= todayStr))
+  ).sort();
+  const completedSet = new Set(completedValid);
+
+  const explicitMissedSet = new Set(
+    (routine.missedDates || []).filter(
+      (d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= todayStr && !completedSet.has(d)
+    )
+  );
+
+  const candidateStarts = [routine.startDate || todayStr, ...completedValid, ...explicitMissedSet]
+    .filter((d) => d <= todayStr)
+    .sort();
+  const effectiveStart = candidateStarts[0] || todayStr;
+
+  const followedDays: string[] = [];
+  const missedDays: string[] = [];
+
+  let cursor = effectiveStart;
+  let guard = 0;
+  while (cursor <= todayStr && guard < 3660) {
+    if (completedSet.has(cursor)) {
+      followedDays.push(cursor);
+    } else if (cursor < todayStr || explicitMissedSet.has(cursor)) {
+      missedDays.push(cursor);
+    }
+    cursor = addDaysToDateStr(cursor, 1);
+    guard++;
+  }
+
+  const doneToday = completedSet.has(todayStr);
+  const missedToday = explicitMissedSet.has(todayStr);
+
+  // Current streak: counts consecutive days ending today (or yesterday if today isn't marked missed)
+  let currentStreak = 0;
+  if (!missedToday) {
+    let streakCursor = doneToday ? todayStr : addDaysToDateStr(todayStr, -1);
+    let streakGuard = 0;
+    while (completedSet.has(streakCursor) && streakGuard < 3660) {
+      currentStreak++;
+      streakCursor = addDaysToDateStr(streakCursor, -1);
+      streakGuard++;
+    }
+  }
+
+  // Best streak across all followed dates
+  let bestStreak = 0;
+  let run = 0;
+  for (let i = 0; i < completedValid.length; i++) {
+    if (i === 0) {
+      run = 1;
+    } else {
+      const expectedNext = addDaysToDateStr(completedValid[i - 1], 1);
+      run = completedValid[i] === expectedNext ? run + 1 : 1;
+    }
+    if (run > bestStreak) bestStreak = run;
+  }
+
+  const totalTracked = followedDays.length + missedDays.length;
+  const adherenceRate =
+    totalTracked > 0 ? Math.round((followedDays.length / totalTracked) * 100) : null;
+
+  return {
+    currentStreak,
+    bestStreak,
+    doneToday,
+    missedToday,
+    effectiveStart,
+    followedDays: followedDays.reverse(),
+    missedDays: missedDays.reverse(),
+    adherenceRate,
   };
 }

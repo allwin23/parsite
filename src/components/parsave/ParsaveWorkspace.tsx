@@ -19,9 +19,11 @@ import {
   getLocalDateString,
   loadParsaveData,
   saveParsaveData,
+  syncParsaveWorkspace,
   type ParsaveData,
 } from '../../lib/parsaveStorage';
 import { MonthlyStatsExplorer } from './MonthlyStatsExplorer';
+import { BreakCorner } from '../BreakCorner';
 
 export const ParsaveWorkspace: React.FC = () => {
   const [data, setData] = useState<ParsaveData>(() => loadParsaveData());
@@ -46,10 +48,14 @@ export const ParsaveWorkspace: React.FC = () => {
   const [copiedNotes, setCopiedNotes] = useState<boolean>(false);
   const [exportedJson, setExportedJson] = useState<boolean>(false);
 
-  // Persist changes to localStorage
+  // Persist changes to localStorage & Supabase
   useEffect(() => {
     saveParsaveData(data);
   }, [data]);
+
+  useEffect(() => {
+    void syncParsaveWorkspace(setData);
+  }, []);
 
   // Keep calendar date fresh automatically for midnight streak rollover
   useEffect(() => {
@@ -926,6 +932,14 @@ export const ParsaveWorkspace: React.FC = () => {
 
         {/* Section 05: Yearly & Monthly Stats Explorer */}
         <MonthlyStatsExplorer data={data} now={now} />
+
+        {/* Section 06: Break Corner */}
+        <BreakCorner
+          breakLogs={data.breakLogs}
+          onChange={(breakLogs) => setData((prev) => ({ ...prev, breakLogs }))}
+          now={now}
+          sectionNumber="06"
+        />
       </main>
     </div>
   );

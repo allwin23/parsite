@@ -1,7 +1,9 @@
-import React from 'react';
-import { Layers, Terminal, Settings, Briefcase, Gauge, Flame } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Layers, Terminal, Settings, Briefcase, Gauge, Flame, Lightbulb } from 'lucide-react';
+import { isSupabaseConfigured } from '../lib/supabase';
+import { subscribeSyncStatus } from '../lib/workspaceSync';
 
-export type AppMode = 'library' | 'trace' | 'parsave' | 'efficiency' | 'motivation';
+export type AppMode = 'library' | 'trace' | 'parsave' | 'efficiency' | 'motivation' | 'ideas';
 
 interface TopNavProps {
   currentMode: AppMode;
@@ -15,6 +17,7 @@ const NAV_ITEMS: { id: AppMode; label: string; shortLabel: string; icon: React.C
   { id: 'parsave', label: 'Parsave', shortLabel: 'Parsave', icon: Briefcase },
   { id: 'efficiency', label: 'Efficiency', shortLabel: 'Eff.', icon: Gauge },
   { id: 'motivation', label: 'Motivation Corner', shortLabel: 'Motive', icon: Flame },
+  { id: 'ideas', label: 'Ideas', shortLabel: 'Ideas', icon: Lightbulb },
 ];
 
 export const TopNav: React.FC<TopNavProps> = ({
@@ -22,6 +25,28 @@ export const TopNav: React.FC<TopNavProps> = ({
   onModeChange,
   onOpenTraceSettings,
 }) => {
+  const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'error'>('idle');
+
+  useEffect(() => {
+    return subscribeSyncStatus(setSyncStatus);
+  }, []);
+
+  const dotColorClass = !isSupabaseConfigured
+    ? 'bg-[#8C8C8C]'
+    : syncStatus === 'error'
+    ? 'bg-[#FF5500]'
+    : syncStatus === 'syncing'
+    ? 'bg-[#FF5500] animate-pulse'
+    : 'bg-[#14B8A6]';
+
+  const statusText = !isSupabaseConfigured
+    ? 'Local'
+    : syncStatus === 'error'
+    ? 'Sync Retry'
+    : syncStatus === 'syncing'
+    ? 'Syncing'
+    : 'Cloud Ready';
+
   return (
     <nav className="h-14 bg-[#000000] border-b border-[#262626] px-4 sm:px-6 flex items-center justify-between gap-4 shrink-0 z-30 pt-[env(safe-area-inset-top)]">
       {/* Brand Mark */}
@@ -78,12 +103,19 @@ export const TopNav: React.FC<TopNavProps> = ({
           </button>
         )}
 
-        <div className="flex items-center gap-2 text-xs text-[#8C8C8C]">
-          <span className="w-1.5 h-1.5 bg-[#14B8A6] inline-block" />
+        <div
+          className="flex items-center gap-2 text-xs text-[#8C8C8C]"
+          title={
+            isSupabaseConfigured
+              ? 'Connected to Supabase PostgreSQL & Storage'
+              : 'Local Browser Storage Mode'
+          }
+        >
+          <span className={`w-1.5 h-1.5 inline-block ${dotColorClass}`} />
           <span className="md:hidden font-medium text-[#FFFFFF]">
             {NAV_ITEMS.find((n) => n.id === currentMode)?.shortLabel}
           </span>
-          <span className="hidden md:inline">Ready</span>
+          <span className="hidden md:inline">{statusText}</span>
         </div>
       </div>
     </nav>
@@ -102,7 +134,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   return (
     <nav
       aria-label="Mobile navigation"
-      className="md:hidden shrink-0 bg-[#000000] border-t border-[#262626] grid grid-cols-5 divide-x divide-[#262626] pb-[env(safe-area-inset-bottom)] z-30"
+      className="md:hidden shrink-0 bg-[#000000] border-t border-[#262626] grid grid-cols-6 divide-x divide-[#262626] pb-[env(safe-area-inset-bottom)] z-30"
     >
       {NAV_ITEMS.map((item) => {
         const Icon = item.icon;

@@ -17,8 +17,8 @@ export const EmptyState: React.FC = () => {
 
   if (isFiltering) {
     return (
-      <div className="py-16">
-        <div className="border border-[#262626] bg-[#000000] p-8 sm:p-10 max-w-xl">
+      <div className="flex-1 flex items-center justify-center py-8 sm:py-16">
+        <div className="w-full border border-[#262626] bg-[#000000] p-8 sm:p-10 max-w-xl">
           <div className="flex items-center gap-2 mb-3 text-xs font-medium text-[#FF5500]">
             <Search className="w-4 h-4" strokeWidth={1.5} />
             <span>No matching results</span>
@@ -45,8 +45,8 @@ export const EmptyState: React.FC = () => {
   }
 
   return (
-    <div className="py-16">
-      <div className="border border-[#262626] bg-[#000000] p-8 sm:p-10 max-w-xl">
+    <div className="flex-1 flex items-center justify-center py-8 sm:py-16">
+      <div className="w-full border border-[#262626] bg-[#000000] p-8 sm:p-10 max-w-xl">
         <div className="flex items-center gap-2 mb-3 text-xs font-medium text-[#FF5500]">
           <Terminal className="w-4 h-4" strokeWidth={1.5} />
           <span>Empty view</span>

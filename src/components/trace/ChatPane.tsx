@@ -112,8 +112,8 @@ export const ChatPane: React.FC = () => {
 
   if (!activeSession) {
     return (
-      <div className="flex-1 flex flex-col items-start justify-center p-10 sm:p-16 bg-[#000000]">
-        <div className="border border-[#262626] p-8 sm:p-10 max-w-md">
+      <div className="flex-1 flex flex-col items-center justify-center p-6 sm:p-16 bg-[#000000]">
+        <div className="w-full border border-[#262626] p-8 sm:p-10 max-w-md">
           <div className="flex items-center gap-2 text-xs font-medium text-[#FF5500] mb-3">
             <Terminal className="w-4 h-4" strokeWidth={1.5} />
             <span>No active session</span>

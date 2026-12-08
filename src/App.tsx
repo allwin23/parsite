@@ -15,6 +15,7 @@ import { TraceWorkspace } from './components/trace/TraceWorkspace';
 import { ParsaveWorkspace } from './components/parsave/ParsaveWorkspace';
 import { EfficiencyWorkspace } from './components/efficiency/EfficiencyWorkspace';
 import { MotivationWorkspace } from './components/motivation/MotivationWorkspace';
+import { IdeasWorkspace } from './components/ideas/IdeasWorkspace';
 
 const MODE_STORAGE_KEY = 'promptvault_app_mode';
 
@@ -30,8 +31,8 @@ const PromptLibraryWorkspace: React.FC = () => {
       <div className="flex-1 flex flex-col min-w-0 overflow-y-auto bg-[#000000]">
         <Header />
 
-        <main className="flex-1 px-6 py-10 sm:px-8 sm:py-12 lg:px-12 lg:py-14">
-          <div className="max-w-7xl">
+        <main className="flex-1 flex flex-col px-6 py-10 sm:px-8 sm:py-12 lg:px-12 lg:py-14">
+          <div className="max-w-7xl w-full mx-auto flex-1 flex flex-col">
             {isLoading ? (
               <SkeletonGrid />
             ) : filteredPrompts.length === 0 ? (
@@ -64,7 +65,8 @@ const MainLayout: React.FC = () => {
         stored === 'trace' ||
         stored === 'parsave' ||
         stored === 'efficiency' ||
-        stored === 'motivation'
+        stored === 'motivation' ||
+        stored === 'ideas'
       ) {
         return stored;
       }
@@ -95,8 +97,10 @@ const MainLayout: React.FC = () => {
           <ParsaveWorkspace />
         ) : currentMode === 'efficiency' ? (
           <EfficiencyWorkspace />
-        ) : (
+        ) : currentMode === 'motivation' ? (
           <MotivationWorkspace />
+        ) : (
+          <IdeasWorkspace />
         )}
       </div>
 

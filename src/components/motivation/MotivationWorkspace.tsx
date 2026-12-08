@@ -15,22 +15,73 @@ import {
   Image as ImageIcon,
 } from 'lucide-react';
 import {
-  compressImageToDataUrl,
+  compressAndUploadMotivationImage,
+  deleteMotivationStorageImage,
+  getDreamProgress,
   getGoalProgress,
   loadMotivationData,
   saveMotivationData,
+  syncMotivationWorkspace,
+  type DreamRecord,
   type GoalRecord,
   type MotivationData,
   type PosterLayout,
+  type WallPoster,
 } from '../../lib/motivationStorage';
 import { getLocalDateString } from '../../lib/parsaveStorage';
 import { GoalDetailView } from './GoalDetailView';
 
 type MotivationSectionTab = 'all' | 'wall' | 'why' | 'bucket' | 'goals';
+type WallFilter = 'all' | 'posters' | 'quotes';
 type BucketFilter = 'all' | 'dreaming' | 'lived';
 
+interface DraftPoster {
+  localId: string;
+  imageUrl: string;
+  quote: string;
+  linesText: string;
+  author: string;
+  layout: PosterLayout;
+  pinned: boolean;
+}
+
+const createEmptyDraftPoster = (): DraftPoster => ({
+  localId: `dp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+  imageUrl: '',
+  quote: '',
+  linesText: '',
+  author: '',
+  layout: 'editorial',
+  pinned: false,
+});
+
+function parseLinesText(text: string): string[] {
+  return text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+}
+
+function getPosterAllLines(poster: WallPoster): string[] {
+  const combined: string[] = [];
+  if (poster.quote.trim()) combined.push(poster.quote.trim());
+  for (const line of poster.lines || []) {
+    const trimmed = line.trim();
+    if (trimmed && !combined.includes(trimmed)) {
+      combined.push(trimmed);
+    }
+  }
+  return combined;
+}
+
+function getPosterPrimaryQuote(poster: WallPoster): string {
+  if (poster.quote.trim()) return poster.quote.trim();
+  if (poster.lines && poster.lines.length > 0) return poster.lines[0];
+  return '';
+}
+
 const BUCKET_CATEGORIES = ['Travel', 'Experience', 'Skill', 'Ownership', 'Milestone'];
-const GOAL_HORIZONS = ['90 Days', '2026', '2027', '2028', 'Long-Term'];
+const GOAL_HORIZONS = ['short-term', '90 Days', '2026', '2027', '2028', 'Long-Term'];
 
 export const MotivationWorkspace: React.FC = () => {
   const [data, setData] = useState<MotivationData>(() => loadMotivationData());
@@ -41,14 +92,14 @@ export const MotivationWorkspace: React.FC = () => {
   const [liftIndex, setLiftIndex] = useState<number>(0);
   const [isLiftModalOpen, setIsLiftModalOpen] = useState<boolean>(false);
 
-  // Poster form & lightbox
+  // Poster form (supports single & multi-poster upload together) & lightbox
   const [isPosterFormOpen, setIsPosterFormOpen] = useState<boolean>(false);
-  const [posterImageUrl, setPosterImageUrl] = useState<string>('');
-  const [posterQuote, setPosterQuote] = useState<string>('');
-  const [posterAuthor, setPosterAuthor] = useState<string>('');
-  const [posterLayout, setPosterLayout] = useState<PosterLayout>('editorial');
-  const [posterPinned, setPosterPinned] = useState<boolean>(false);
+  const [wallFilter, setWallFilter] = useState<WallFilter>('all');
+  const [draftPosters, setDraftPosters] = useState<DraftPoster[]>(() => [
+    createEmptyDraftPoster(),
+  ]);
   const [lightboxPosterId, setLightboxPosterId] = useState<string | null>(null);
+  const [lightboxNewLine, setLightboxNewLine] = useState<string>('');
 
   // Why topics & form (100% user-defined)
   const [selectedWhyTopic, setSelectedWhyTopic] = useState<string>('all');
@@ -65,21 +116,41 @@ export const MotivationWorkspace: React.FC = () => {
   const [bucketNote, setBucketNote] = useState<string>('');
   const [bucketFilter, setBucketFilter] = useState<BucketFilter>('all');
 
+  // Dreams & Goals state (08-Goals-System hierarchy)
+  const [selectedDreamFilter, setSelectedDreamFilter] = useState<string>('all'); // 'all' | 'focus' | 'checklist' | dreamId
+  const [isDreamFormOpen, setIsDreamFormOpen] = useState<boolean>(false);
+  const [newDreamTitle, setNewDreamTitle] = useState<string>('');
+  const [newDreamDomain, setNewDreamDomain] = useState<string>('Career');
+  const [newDreamVision, setNewDreamVision] = useState<string>('');
+  const [newDreamWhy, setNewDreamWhy] = useState<string>('');
+  const [newDreamTargetYear, setNewDreamTargetYear] = useState<string>('2032');
+
   // New Goal drawer form
   const [isGoalFormOpen, setIsGoalFormOpen] = useState<boolean>(false);
+  const [goalDreamId, setGoalDreamId] = useState<string>(() =>
+    data.dreams.length > 0 ? data.dreams[0].id : ''
+  );
   const [goalTitle, setGoalTitle] = useState<string>('');
   const [goalCategory, setGoalCategory] = useState<string>('Career');
-  const [goalHorizon, setGoalHorizon] = useState<string>('2026');
+  const [goalHorizon, setGoalHorizon] = useState<string>('short-term');
+  const [goalDeadline, setGoalDeadline] = useState<string>('');
+  const [goalCurrentFocus, setGoalCurrentFocus] = useState<boolean>(true);
   const [goalOutcome, setGoalOutcome] = useState<string>('');
   const [goalWhy, setGoalWhy] = useState<string>('');
+  const [goalChecklistText, setGoalChecklistText] = useState<string>('');
   const [goalCoverUrl, setGoalCoverUrl] = useState<string>('');
+  const [inlineChecklistDrafts, setInlineChecklistDrafts] = useState<Record<string, string>>({});
 
   const [exportedJson, setExportedJson] = useState<boolean>(false);
 
-  // Save to localStorage
+  // Save to localStorage & Supabase
   useEffect(() => {
     saveMotivationData(data);
   }, [data]);
+
+  useEffect(() => {
+    void syncMotivationWorkspace(setData);
+  }, []);
 
   const sortedPosters = useMemo(() => {
     return [...data.posters].sort((a, b) => {
@@ -87,6 +158,40 @@ export const MotivationWorkspace: React.FC = () => {
       return b.createdAt.localeCompare(a.createdAt);
     });
   }, [data.posters]);
+
+  const wallQuoteItems = useMemo(() => {
+    const items: {
+      id: string;
+      posterId: string;
+      line: string;
+      author: string;
+      imageUrl: string;
+      pinned: boolean;
+    }[] = [];
+    for (const poster of sortedPosters) {
+      for (const line of getPosterAllLines(poster)) {
+        items.push({
+          id: `${poster.id}-${items.length}`,
+          posterId: poster.id,
+          line,
+          author: poster.author,
+          imageUrl: poster.imageUrl,
+          pinned: poster.pinned,
+        });
+      }
+    }
+    return items;
+  }, [sortedPosters]);
+
+  const filteredWallPosters = useMemo(() => {
+    if (wallFilter === 'posters') {
+      return sortedPosters.filter((p) => Boolean(p.imageUrl));
+    }
+    if (wallFilter === 'quotes') {
+      return sortedPosters.filter((p) => getPosterAllLines(p).length > 0);
+    }
+    return sortedPosters;
+  }, [sortedPosters, wallFilter]);
 
   const sortedReasons = useMemo(() => {
     return [...data.reasons]
@@ -142,6 +247,7 @@ export const MotivationWorkspace: React.FC = () => {
     return (
       <GoalDetailView
         goal={activeGoal}
+        dreams={data.dreams}
         index={activeGoalIndex >= 0 ? activeGoalIndex : 0}
         onBack={() => setActiveGoalId(null)}
         onUpdate={(updated) => {
@@ -151,6 +257,10 @@ export const MotivationWorkspace: React.FC = () => {
           }));
         }}
         onDelete={(goalId) => {
+          const targetGoal = data.goals.find((g) => g.id === goalId);
+          if (targetGoal?.coverImageUrl) {
+            void deleteMotivationStorageImage(targetGoal.coverImageUrl);
+          }
           setData((prev) => ({
             ...prev,
             goals: prev.goals.filter((g) => g.id !== goalId),
@@ -161,27 +271,70 @@ export const MotivationWorkspace: React.FC = () => {
     );
   }
 
-  // Image paste / upload handlers
-  const handlePosterPaste = async (e: React.ClipboardEvent) => {
+  // Multi-poster draft helpers (supports single creation + uploading multiple together)
+  const updateDraftPoster = (localId: string, patch: Partial<DraftPoster>) => {
+    setDraftPosters((prev) =>
+      prev.map((d) => (d.localId === localId ? { ...d, ...patch } : d))
+    );
+  };
+
+  const handleDraftPosterPaste = async (localId: string, e: React.ClipboardEvent) => {
     const items = e.clipboardData?.items;
     if (!items) return;
     for (const item of items) {
       if (item.type.startsWith('image/')) {
         const blob = item.getAsFile();
         if (blob) {
-          const dataUrl = await compressImageToDataUrl(blob, 960, 0.82);
-          setPosterImageUrl(dataUrl);
+          const imageUrl = await compressAndUploadMotivationImage(blob, 'posters', 960, 0.82);
+          updateDraftPoster(localId, { imageUrl });
         }
         break;
       }
     }
   };
 
-  const handlePosterFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleDraftSingleFileUpload = async (
+    localId: string,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const dataUrl = await compressImageToDataUrl(file, 960, 0.82);
-    setPosterImageUrl(dataUrl);
+    const imageUrl = await compressAndUploadMotivationImage(file, 'posters', 960, 0.82);
+    updateDraftPoster(localId, { imageUrl });
+  };
+
+  const handleBatchImagesUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files ? Array.from(e.target.files) : [];
+    if (files.length === 0) return;
+    const uploadedUrls = await Promise.all(
+      files.map((file) => compressAndUploadMotivationImage(file, 'posters', 960, 0.82))
+    );
+    const newDrafts: DraftPoster[] = uploadedUrls.map((url) => ({
+      ...createEmptyDraftPoster(),
+      imageUrl: url,
+    }));
+
+    setDraftPosters((prev) => {
+      const hasOnlySingleBlank =
+        prev.length === 1 &&
+        !prev[0].imageUrl.trim() &&
+        !prev[0].quote.trim() &&
+        !prev[0].linesText.trim() &&
+        !prev[0].author.trim();
+      return hasOnlySingleBlank ? newDrafts : [...prev, ...newDrafts];
+    });
+    e.target.value = '';
+  };
+
+  const handleAddDraftCard = () => {
+    setDraftPosters((prev) => [...prev, createEmptyDraftPoster()]);
+  };
+
+  const handleRemoveDraftCard = (localId: string) => {
+    setDraftPosters((prev) => {
+      const remaining = prev.filter((d) => d.localId !== localId);
+      return remaining.length > 0 ? remaining : [createEmptyDraftPoster()];
+    });
   };
 
   const handleGoalCoverPaste = async (e: React.ClipboardEvent) => {
@@ -191,8 +344,8 @@ export const MotivationWorkspace: React.FC = () => {
       if (item.type.startsWith('image/')) {
         const blob = item.getAsFile();
         if (blob) {
-          const dataUrl = await compressImageToDataUrl(blob, 1000, 0.82);
-          setGoalCoverUrl(dataUrl);
+          const imageUrl = await compressAndUploadMotivationImage(blob, 'goals', 1000, 0.82);
+          setGoalCoverUrl(imageUrl);
         }
         break;
       }
@@ -202,33 +355,43 @@ export const MotivationWorkspace: React.FC = () => {
   const handleGoalCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const dataUrl = await compressImageToDataUrl(file, 1000, 0.82);
-    setGoalCoverUrl(dataUrl);
+    const imageUrl = await compressAndUploadMotivationImage(file, 'goals', 1000, 0.82);
+    setGoalCoverUrl(imageUrl);
   };
 
-  // Poster CRUD
-  const handleCreatePoster = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!posterImageUrl.trim() && !posterQuote.trim()) return;
+  // Poster CRUD (hang single or multiple posters together)
+  const validDraftPosters = draftPosters.filter(
+    (d) =>
+      Boolean(d.imageUrl.trim()) ||
+      Boolean(d.quote.trim()) ||
+      parseLinesText(d.linesText).length > 0
+  );
 
-    const poster = {
-      id: `pst-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      imageUrl: posterImageUrl.trim(),
-      quote: posterQuote.trim(),
-      author: posterAuthor.trim(),
-      layout: posterLayout,
-      pinned: posterPinned,
-      createdAt: new Date().toISOString(),
-    };
+  const handleCreatePosters = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (validDraftPosters.length === 0) return;
+
+    const nowMs = Date.now();
+    const created: WallPoster[] = validDraftPosters.map((draft, idx) => {
+      const parsedLines = parseLinesText(draft.linesText);
+      const trimmedQuote = draft.quote.trim();
+      return {
+        id: `pst-${nowMs + idx}-${Math.random().toString(36).slice(2, 6)}`,
+        imageUrl: draft.imageUrl.trim(),
+        quote: trimmedQuote,
+        lines: parsedLines,
+        author: draft.author.trim(),
+        layout: draft.imageUrl.trim() ? draft.layout : 'plaque',
+        pinned: draft.pinned,
+        createdAt: new Date(nowMs + validDraftPosters.length - idx).toISOString(),
+      };
+    });
 
     setData((prev) => ({
       ...prev,
-      posters: [poster, ...prev.posters],
+      posters: [...created, ...prev.posters],
     }));
-    setPosterImageUrl('');
-    setPosterQuote('');
-    setPosterAuthor('');
-    setPosterPinned(false);
+    setDraftPosters([createEmptyDraftPoster()]);
     setIsPosterFormOpen(false);
   };
 
@@ -242,11 +405,54 @@ export const MotivationWorkspace: React.FC = () => {
 
   const handleDeletePoster = (id: string, e?: React.MouseEvent) => {
     e?.stopPropagation();
+    const targetPoster = data.posters.find((p) => p.id === id);
+    if (targetPoster?.imageUrl) {
+      void deleteMotivationStorageImage(targetPoster.imageUrl);
+    }
     setData((prev) => ({
       ...prev,
       posters: prev.posters.filter((p) => p.id !== id),
     }));
-    if (lightboxPosterId === id) setLightboxPosterId(null);
+    if (lightboxPosterId === id) {
+      setLightboxPosterId(null);
+      setLightboxNewLine('');
+    }
+  };
+
+  const handleAddLinesToPoster = (posterId: string, e: React.FormEvent) => {
+    e.preventDefault();
+    const newLines = parseLinesText(lightboxNewLine);
+    if (newLines.length === 0) return;
+
+    setData((prev) => ({
+      ...prev,
+      posters: prev.posters.map((p) =>
+        p.id === posterId
+          ? { ...p, lines: [...(p.lines || []), ...newLines] }
+          : p
+      ),
+    }));
+    setLightboxNewLine('');
+  };
+
+  const handleRemoveLineFromPoster = (posterId: string, lineToRemove: string, lineIndex: number) => {
+    setData((prev) => ({
+      ...prev,
+      posters: prev.posters.map((p) => {
+        if (p.id !== posterId) return p;
+        const currentLines = p.lines || [];
+        if (lineIndex >= 0 && lineIndex < currentLines.length) {
+          return {
+            ...p,
+            lines: currentLines.filter((_, idx) => idx !== lineIndex),
+          };
+        }
+        return {
+          ...p,
+          lines: currentLines.filter((l) => l !== lineToRemove),
+        };
+      }),
+    }));
   };
 
   // Why Topic & Reason CRUD
@@ -369,17 +575,57 @@ export const MotivationWorkspace: React.FC = () => {
     }));
   };
 
-  // Goal Create
+  // Dream CRUD
+  const handleCreateDream = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = newDreamTitle.trim();
+    if (!trimmed) return;
+
+    const dream: DreamRecord = {
+      id: `drm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      title: trimmed,
+      domain: newDreamDomain.trim() || trimmed,
+      vision: newDreamVision.trim(),
+      why: newDreamWhy.trim(),
+      priority: 'medium',
+      targetYear: newDreamTargetYear.trim(),
+      status: 'active',
+      notes: [],
+      createdAt: new Date().toISOString(),
+    };
+
+    setData((prev) => ({
+      ...prev,
+      dreams: [...prev.dreams, dream],
+    }));
+    setSelectedDreamFilter(dream.id);
+    setGoalDreamId(dream.id);
+    setNewDreamTitle('');
+    setNewDreamVision('');
+    setNewDreamWhy('');
+    setIsDreamFormOpen(false);
+  };
+
+  // Goal Create & Inline Checklist Toggling (updates completion % live!)
   const handleCreateGoal = (e: React.FormEvent) => {
     e.preventDefault();
     if (!goalTitle.trim()) return;
     const nowIso = new Date().toISOString();
+    const linkedDream = data.dreams.find((d) => d.id === goalDreamId);
+    const checklistItems = parseLinesText(goalChecklistText).map((line, idx) => ({
+      id: `ms-${Date.now() + idx}-${Math.random().toString(36).slice(2, 5)}`,
+      title: line,
+      done: false,
+    }));
 
     const newGoal: GoalRecord = {
       id: `goal-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      dreamId: goalDreamId || undefined,
       title: goalTitle.trim(),
-      category: goalCategory.trim() || 'Personal',
+      category: linkedDream ? linkedDream.title : goalCategory.trim() || 'Personal',
       horizon: goalHorizon,
+      deadline: goalDeadline || undefined,
+      currentFocus: goalCurrentFocus,
       status: 'active',
       why: goalWhy.trim(),
       outcome: goalOutcome.trim(),
@@ -387,8 +633,16 @@ export const MotivationWorkspace: React.FC = () => {
       obstaclesPlan: '',
       resources: '',
       coverImageUrl: goalCoverUrl.trim(),
-      milestones: [],
-      logs: [],
+      galleryImages: goalCoverUrl.trim() ? [goalCoverUrl.trim()] : [],
+      milestones: checklistItems,
+      logs: [
+        {
+          id: `glog-${Date.now()}`,
+          date: getLocalDateString(),
+          note: 'Goal created.',
+          createdAt: nowIso,
+        },
+      ],
       createdAt: nowIso,
       updatedAt: nowIso,
     };
@@ -400,9 +654,65 @@ export const MotivationWorkspace: React.FC = () => {
     setGoalTitle('');
     setGoalOutcome('');
     setGoalWhy('');
+    setGoalChecklistText('');
+    setGoalDeadline('');
     setGoalCoverUrl('');
     setIsGoalFormOpen(false);
     setActiveGoalId(newGoal.id);
+  };
+
+  const handleToggleGoalChecklist = (
+    goalId: string,
+    milestoneId: string,
+    e?: React.MouseEvent
+  ) => {
+    e?.stopPropagation();
+    const nowIso = new Date().toISOString();
+    setData((prev) => ({
+      ...prev,
+      goals: prev.goals.map((g) => {
+        if (g.id !== goalId) return g;
+        const nextMilestones = g.milestones.map((m) =>
+          m.id === milestoneId ? { ...m, done: !m.done } : m
+        );
+        const allDone =
+          nextMilestones.length > 0 && nextMilestones.every((m) => m.done);
+        return {
+          ...g,
+          milestones: nextMilestones,
+          status: allDone ? 'completed' : g.status === 'completed' ? 'active' : g.status,
+          updatedAt: nowIso,
+        };
+      }),
+    }));
+  };
+
+  const handleAddInlineChecklistItem = (goalId: string, e: React.FormEvent) => {
+    e.preventDefault();
+    const text = (inlineChecklistDrafts[goalId] || '').trim();
+    if (!text) return;
+    const nowIso = new Date().toISOString();
+    setData((prev) => ({
+      ...prev,
+      goals: prev.goals.map((g) =>
+        g.id === goalId
+          ? {
+              ...g,
+              milestones: [
+                ...g.milestones,
+                {
+                  id: `ms-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+                  title: text,
+                  done: false,
+                },
+              ],
+              status: g.status === 'completed' ? 'active' : g.status,
+              updatedAt: nowIso,
+            }
+          : g
+      ),
+    }));
+    setInlineChecklistDrafts((prev) => ({ ...prev, [goalId]: '' }));
   };
 
   const handleShuffleLift = () => {
@@ -486,7 +796,7 @@ export const MotivationWorkspace: React.FC = () => {
                 { id: 'wall', label: `The Wall (${data.posters.length})` },
                 { id: 'why', label: `My Why (${data.reasons.length})` },
                 { id: 'bucket', label: `Bucket List (${data.bucketList.length})` },
-                { id: 'goals', label: `Goals (${data.goals.length})` },
+                { id: 'goals', label: `Dreams & Goals (${data.goals.length})` },
               ] as { id: MotivationSectionTab; label: string }[]
             ).map((tab) => (
               <button
@@ -543,10 +853,10 @@ export const MotivationWorkspace: React.FC = () => {
                 </button>
               </div>
 
-              {liftPoster && liftPoster.quote ? (
+              {liftPoster && getPosterPrimaryQuote(liftPoster) ? (
                 <blockquote className="space-y-2">
                   <p className="text-xl sm:text-2xl font-bold text-[#FFFFFF] tracking-[-0.02em] leading-[1.3]">
-                    &ldquo;{liftPoster.quote}&rdquo;
+                    &ldquo;{getPosterPrimaryQuote(liftPoster)}&rdquo;
                   </p>
                   {liftPoster.author && (
                     <footer className="text-xs font-mono text-[#14B8A6]">
@@ -567,7 +877,7 @@ export const MotivationWorkspace: React.FC = () => {
                 </div>
               ) : null}
 
-              {liftReason && liftPoster && liftPoster.quote && (
+              {liftReason && liftPoster && getPosterPrimaryQuote(liftPoster) && (
                 <div className="pt-4 border-t border-[#262626] flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="text-[#8C8C8C]">
                     Remember why: <strong className="text-[#FFFFFF]">{liftReason.title}</strong>
@@ -579,171 +889,386 @@ export const MotivationWorkspace: React.FC = () => {
           </section>
         )}
 
-        {/* SECTION 01: THE WALL (Posters & Favorite Quotes) */}
+        {/* SECTION 01: THE WALL (Posters & Favorite Quotes Together) */}
         {showWall && (
           <section className="border border-[#262626] bg-[#000000]">
-            <div className="px-5 sm:px-8 py-5 border-b border-[#262626] flex flex-wrap items-center justify-between gap-3">
+            <div className="px-5 sm:px-8 py-5 border-b border-[#262626] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2.5">
                   <span className="font-mono text-xs font-semibold text-[#FF5500]">01</span>
                   <h2 className="text-lg font-bold text-[#FFFFFF]">The Wall</h2>
+                  <span className="font-mono text-[11px] text-[#8C8C8C]">
+                    {data.posters.length} {data.posters.length === 1 ? 'poster' : 'posters'} ·{' '}
+                    {wallQuoteItems.length} {wallQuoteItems.length === 1 ? 'line' : 'lines'}
+                  </span>
                 </div>
                 <p className="text-xs text-[#8C8C8C] mt-0.5">
-                  Paste pictures of your greats (Ctrl+V), upload photos, and craft custom Swiss quote posters.
+                  Upload posters together, give each poster its own favorite lines, and view every quote on the wall.
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setIsPosterFormOpen(!isPosterFormOpen)}
-                className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 bg-[#FFFFFF] hover:bg-[#FF5500] text-[#000000] hover:text-[#FFFFFF] text-xs font-semibold rounded-[2px] transition-colors duration-150 cursor-pointer"
-              >
-                <Plus className="w-4 h-4" strokeWidth={2} />
-                <span>{isPosterFormOpen ? 'Close' : 'Add Poster'}</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex border border-[#262626] rounded-[2px] divide-x divide-[#262626]">
+                  {(
+                    [
+                      { id: 'all', label: `Everything (${sortedPosters.length})` },
+                      { id: 'posters', label: 'Posters' },
+                      { id: 'quotes', label: `Fav Quotes (${wallQuoteItems.length})` },
+                    ] as { id: WallFilter; label: string }[]
+                  ).map((filterOption) => (
+                    <button
+                      key={filterOption.id}
+                      type="button"
+                      onClick={() => setWallFilter(filterOption.id)}
+                      className={`min-h-[36px] px-3 text-xs font-medium transition-colors cursor-pointer ${
+                        wallFilter === filterOption.id
+                          ? 'bg-[#FFFFFF] text-[#000000] font-semibold'
+                          : 'bg-[#000000] text-[#8C8C8C] hover:text-[#FFFFFF]'
+                      }`}
+                    >
+                      {filterOption.label}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsPosterFormOpen(!isPosterFormOpen)}
+                  className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 bg-[#FFFFFF] hover:bg-[#FF5500] text-[#000000] hover:text-[#FFFFFF] text-xs font-semibold rounded-[2px] transition-colors duration-150 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" strokeWidth={2} />
+                  <span>{isPosterFormOpen ? 'Close' : 'Add Posters'}</span>
+                </button>
+              </div>
             </div>
 
-            {/* Create Poster Studio Form */}
+            {/* Multi-Poster Create & Batch Upload Studio */}
             {isPosterFormOpen && (
               <form
-                onSubmit={handleCreatePoster}
-                onPaste={handlePosterPaste}
-                className="p-5 sm:p-8 border-b border-[#FFFFFF] bg-[#0A0A0A] space-y-5"
+                onSubmit={handleCreatePosters}
+                className="border-b border-[#FFFFFF] bg-[#0A0A0A]"
               >
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                  {/* Image Paste / Upload / URL */}
-                  <div className="lg:col-span-5 space-y-3">
-                    <label className="block text-xs font-medium text-[#8C8C8C]">
-                      Picture (Press Ctrl+V here, Upload, or Paste URL)
-                    </label>
-                    <div className="border border-dashed border-[#262626] bg-[#000000] p-4 min-h-[180px] flex flex-col items-center justify-center text-center gap-3 relative">
-                      {posterImageUrl ? (
-                        <>
-                          <img
-                            src={posterImageUrl}
-                            alt="Poster preview"
-                            className="max-h-48 w-auto object-contain"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setPosterImageUrl('')}
-                            className="px-2.5 py-1 text-xs bg-[#000000] border border-[#262626] hover:border-[#FF5500] text-[#FF5500] rounded-[2px] cursor-pointer"
-                          >
-                            Remove Image
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <ImageIcon className="w-7 h-7 text-[#8C8C8C]" strokeWidth={1.5} />
-                          <p className="text-xs text-[#8C8C8C] max-w-xs">
-                            Paste an image from clipboard (<span className="font-mono text-[#FFFFFF]">Ctrl+V</span>) or upload from device
-                          </p>
-                          <label className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#262626] hover:border-[#14B8A6] text-xs font-medium text-[#FFFFFF] rounded-[2px] cursor-pointer">
-                            <Upload className="w-3.5 h-3.5" strokeWidth={1.5} />
-                            <span>Choose Image</span>
-                            <input
-                              type="file"
-                              accept="image/*"
-                              onChange={handlePosterFileUpload}
-                              className="hidden"
-                            />
-                          </label>
-                        </>
-                      )}
+                {/* Studio Batch Toolbar */}
+                <div className="px-5 sm:px-8 py-4 border-b border-[#262626] bg-[#000000] flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <div className="text-xs font-semibold text-[#FFFFFF]">
+                      Upload Posters &amp; Fav Quotes Together ({draftPosters.length}{' '}
+                      {draftPosters.length === 1 ? 'card' : 'cards'})
                     </div>
-
-                    <input
-                      type="url"
-                      placeholder="Or paste image URL (https://...)"
-                      value={posterImageUrl.startsWith('data:') ? '' : posterImageUrl}
-                      onChange={(e) => setPosterImageUrl(e.target.value)}
-                      className="w-full px-3 py-2 text-xs bg-[#000000] border border-[#262626] rounded-[2px] text-[#FFFFFF] placeholder:text-[#8C8C8C] focus:outline-none focus:border-[#14B8A6]"
-                    />
+                    <p className="text-[11px] text-[#8C8C8C]">
+                      Pick multiple images at once or add cards below — give each poster its own lines and hang them all together.
+                    </p>
                   </div>
 
-                  {/* Quote, Author, Style */}
-                  <div className="lg:col-span-7 space-y-4">
-                    <div>
-                      <label className="block text-xs font-medium text-[#8C8C8C] mb-1.5">
-                        Favorite Quote or Manifesto Line
-                      </label>
-                      <textarea
-                        rows={3}
-                        placeholder="Write a quote or truth that fires you up..."
-                        value={posterQuote}
-                        onChange={(e) => setPosterQuote(e.target.value)}
-                        className="w-full p-3 text-sm bg-[#000000] border border-[#262626] rounded-[2px] text-[#FFFFFF] placeholder:text-[#8C8C8C] focus:outline-none focus:border-[#14B8A6] leading-[1.6]"
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#14B8A6] text-[#14B8A6] hover:bg-[#14B8A6] hover:text-[#000000] text-xs font-semibold rounded-[2px] transition-colors cursor-pointer">
+                      <Upload className="w-3.5 h-3.5" strokeWidth={1.5} />
+                      <span>Upload Multiple Images</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        onChange={handleBatchImagesUpload}
+                        className="hidden"
                       />
-                    </div>
+                    </label>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-medium text-[#8C8C8C] mb-1.5">
-                          Person / Author (Your Greats)
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. Kobe Bryant, Dieter Rams"
-                          value={posterAuthor}
-                          onChange={(e) => setPosterAuthor(e.target.value)}
-                          className="w-full min-h-[40px] px-3 text-xs bg-[#000000] border border-[#262626] rounded-[2px] text-[#FFFFFF] placeholder:text-[#8C8C8C] focus:outline-none focus:border-[#14B8A6]"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-medium text-[#8C8C8C] mb-1.5">
-                          Poster Style
-                        </label>
-                        <select
-                          value={posterLayout}
-                          onChange={(e) => setPosterLayout(e.target.value as PosterLayout)}
-                          className="w-full min-h-[40px] px-3 text-xs bg-[#000000] border border-[#262626] rounded-[2px] text-[#FFFFFF] focus:outline-none focus:border-[#14B8A6]"
-                        >
-                          <option value="editorial">Editorial Split (Image + Text)</option>
-                          <option value="full">Full Poster (Overlay Caption)</option>
-                          <option value="plaque">Typographic Quote Plaque</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                      <label className="inline-flex items-center gap-2 text-xs text-[#E5E5E5] cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={posterPinned}
-                          onChange={(e) => setPosterPinned(e.target.checked)}
-                          className="accent-[#FF5500]"
-                        />
-                        <span>Pin to top of wall</span>
-                      </label>
-
-                      <button
-                        type="submit"
-                        disabled={!posterImageUrl.trim() && !posterQuote.trim()}
-                        className="min-h-[42px] px-5 py-2 bg-[#FFFFFF] hover:bg-[#FF5500] text-[#000000] hover:text-[#FFFFFF] disabled:opacity-40 text-xs font-semibold rounded-[2px] transition-colors duration-150 cursor-pointer"
-                      >
-                        Hang on Wall
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={handleAddDraftCard}
+                      className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#262626] hover:border-[#FF5500] text-xs font-medium text-[#FFFFFF] rounded-[2px] transition-colors cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" strokeWidth={1.5} />
+                      <span>Add Another Poster</span>
+                    </button>
                   </div>
+                </div>
+
+                {/* Draft Poster Cards */}
+                <div className="divide-y divide-[#262626]">
+                  {draftPosters.map((draft, dIdx) => {
+                    const draftLines = parseLinesText(draft.linesText);
+                    return (
+                      <div
+                        key={draft.localId}
+                        onPaste={(e) => handleDraftPosterPaste(draft.localId, e)}
+                        className="p-5 sm:p-8 space-y-4"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-xs font-semibold text-[#FF5500]">
+                              POSTER #{String(dIdx + 1).padStart(2, '0')}
+                            </span>
+                            {draftLines.length > 0 && (
+                              <span className="font-mono text-[11px] text-[#14B8A6]">
+                                · {draftLines.length} {draftLines.length === 1 ? 'line' : 'lines'}
+                              </span>
+                            )}
+                          </div>
+
+                          {draftPosters.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveDraftCard(draft.localId)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs border border-[#262626] hover:border-[#FF5500] text-[#8C8C8C] hover:text-[#FF5500] rounded-[2px] cursor-pointer"
+                            >
+                              <Trash2 className="w-3 h-3" strokeWidth={1.5} />
+                              <span>Remove</span>
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                          {/* Image Paste / Upload / URL */}
+                          <div className="lg:col-span-4 space-y-3">
+                            <label className="block text-xs font-medium text-[#8C8C8C]">
+                              Picture (Ctrl+V here, Upload, or URL)
+                            </label>
+                            <div className="border border-dashed border-[#262626] bg-[#000000] p-4 min-h-[168px] flex flex-col items-center justify-center text-center gap-2.5 relative">
+                              {draft.imageUrl ? (
+                                <>
+                                  <img
+                                    src={draft.imageUrl}
+                                    alt={`Draft poster ${dIdx + 1}`}
+                                    className="max-h-40 w-auto object-contain"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      updateDraftPoster(draft.localId, { imageUrl: '' })
+                                    }
+                                    className="px-2.5 py-1 text-xs bg-[#000000] border border-[#262626] hover:border-[#FF5500] text-[#FF5500] rounded-[2px] cursor-pointer"
+                                  >
+                                    Remove Image
+                                  </button>
+                                </>
+                              ) : (
+                                <>
+                                  <ImageIcon className="w-6 h-6 text-[#8C8C8C]" strokeWidth={1.5} />
+                                  <p className="text-[11px] text-[#8C8C8C] max-w-xs">
+                                    Paste (<span className="font-mono text-[#FFFFFF]">Ctrl+V</span>) or pick image (optional for quote-only poster)
+                                  </p>
+                                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#262626] hover:border-[#14B8A6] text-xs font-medium text-[#FFFFFF] rounded-[2px] cursor-pointer">
+                                    <Upload className="w-3.5 h-3.5" strokeWidth={1.5} />
+                                    <span>Choose Image</span>
+                                    <input
+                                      type="file"
+                                      accept="image/*"
+                                      onChange={(e) =>
+                                        handleDraftSingleFileUpload(draft.localId, e)
+                                      }
+                                      className="hidden"
+                                    />
+                                  </label>
+                                </>
+                              )}
+                            </div>
+
+                            <input
+                              type="url"
+                              placeholder="Or paste image URL (https://...)"
+                              value={draft.imageUrl.startsWith('data:') ? '' : draft.imageUrl}
+                              onChange={(e) =>
+                                updateDraftPoster(draft.localId, { imageUrl: e.target.value })
+                              }
+                              className="w-full px-3 py-2 text-xs bg-[#000000] border border-[#262626] rounded-[2px] text-[#FFFFFF] placeholder:text-[#8C8C8C] focus:outline-none focus:border-[#14B8A6]"
+                            />
+                          </div>
+
+                          {/* Poster Title, Quote, Own Lines & Style */}
+                          <div className="lg:col-span-8 space-y-3.5">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              <div>
+                                <label className="block text-xs font-medium text-[#8C8C8C] mb-1">
+                                  Person / Poster Title
+                                </label>
+                                <input
+                                  type="text"
+                                  placeholder="e.g. Kobe Bryant, Dieter Rams, My Rules"
+                                  value={draft.author}
+                                  onChange={(e) =>
+                                    updateDraftPoster(draft.localId, { author: e.target.value })
+                                  }
+                                  className="w-full min-h-[40px] px-3 text-xs bg-[#000000] border border-[#262626] rounded-[2px] text-[#FFFFFF] placeholder:text-[#8C8C8C] focus:outline-none focus:border-[#14B8A6]"
+                                />
+                              </div>
+
+                              <div>
+                                <label className="block text-xs font-medium text-[#8C8C8C] mb-1">
+                                  Poster Style
+                                </label>
+                                <select
+                                  value={draft.layout}
+                                  onChange={(e) =>
+                                    updateDraftPoster(draft.localId, {
+                                      layout: e.target.value as PosterLayout,
+                                    })
+                                  }
+                                  className="w-full min-h-[40px] px-3 text-xs bg-[#000000] border border-[#262626] rounded-[2px] text-[#FFFFFF] focus:outline-none focus:border-[#14B8A6]"
+                                >
+                                  <option value="editorial">Editorial Split (Image + Lines)</option>
+                                  <option value="full">Full Poster (Overlay Caption + Lines)</option>
+                                  <option value="plaque">Typographic Quote Plaque</option>
+                                </select>
+                              </div>
+                            </div>
+
+                            <div>
+                              <label className="block text-xs font-medium text-[#8C8C8C] mb-1">
+                                Headline Quote (optional main quote)
+                              </label>
+                              <input
+                                type="text"
+                                placeholder="Main quote featured at the top of this poster..."
+                                value={draft.quote}
+                                onChange={(e) =>
+                                  updateDraftPoster(draft.localId, { quote: e.target.value })
+                                }
+                                className="w-full min-h-[40px] px-3 text-xs bg-[#000000] border border-[#262626] rounded-[2px] text-[#FFFFFF] placeholder:text-[#8C8C8C] focus:outline-none focus:border-[#14B8A6]"
+                              />
+                            </div>
+
+                            <div>
+                              <div className="flex items-center justify-between gap-2 mb-1">
+                                <label className="text-xs font-medium text-[#8C8C8C]">
+                                  This Poster&apos;s Own Fav Lines (one quote/line per row)
+                                </label>
+                                <span className="font-mono text-[11px] text-[#14B8A6]">
+                                  {draftLines.length} {draftLines.length === 1 ? 'line' : 'lines'}
+                                </span>
+                              </div>
+                              <textarea
+                                rows={3}
+                                placeholder="Line 1: Rest at the end, not in the middle.
+Line 2: Obsession beats talent every single day.
+Line 3: Keep stacking quiet work."
+                                value={draft.linesText}
+                                onChange={(e) =>
+                                  updateDraftPoster(draft.localId, { linesText: e.target.value })
+                                }
+                                className="w-full p-3 text-xs bg-[#000000] border border-[#262626] rounded-[2px] text-[#FFFFFF] placeholder:text-[#8C8C8C] focus:outline-none focus:border-[#14B8A6] leading-[1.6]"
+                              />
+                            </div>
+
+                            <label className="inline-flex items-center gap-2 text-xs text-[#E5E5E5] cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={draft.pinned}
+                                onChange={(e) =>
+                                  updateDraftPoster(draft.localId, { pinned: e.target.checked })
+                                }
+                                className="accent-[#FF5500]"
+                              />
+                              <span>Pin this poster to top of wall</span>
+                            </label>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Submit Bar */}
+                <div className="px-5 sm:px-8 py-4 border-t border-[#262626] bg-[#000000] flex flex-wrap items-center justify-between gap-3">
+                  <span className="text-xs text-[#8C8C8C]">
+                    {validDraftPosters.length === 0
+                      ? 'Add at least one image or quote line to hang on The Wall.'
+                      : `Ready to hang ${validDraftPosters.length} ${
+                          validDraftPosters.length === 1 ? 'poster' : 'posters'
+                        } together`}
+                  </span>
+
+                  <button
+                    type="submit"
+                    disabled={validDraftPosters.length === 0}
+                    className="min-h-[42px] px-5 py-2 bg-[#FFFFFF] hover:bg-[#FF5500] text-[#000000] hover:text-[#FFFFFF] disabled:opacity-40 text-xs font-semibold rounded-[2px] transition-colors duration-150 cursor-pointer"
+                  >
+                    {validDraftPosters.length > 1
+                      ? `Hang All ${validDraftPosters.length} on Wall`
+                      : 'Hang on Wall'}
+                  </button>
                 </div>
               </form>
             )}
 
-            {/* Wall Posters Grid */}
+            {/* Wall Content: Fav Quotes Feed OR Posters Grid */}
             {sortedPosters.length === 0 ? (
               <div className="p-8 sm:p-12 text-center sm:text-left">
                 <p className="text-sm font-semibold text-[#FFFFFF]">Your wall is blank</p>
                 <p className="text-xs text-[#8C8C8C] mt-1 max-w-md">
-                  Click &ldquo;Add Poster&rdquo; to paste a photo of someone you admire, upload from gallery, or frame your favorite quote.
+                  Click &ldquo;Add Posters&rdquo; to upload multiple photos of your greats together, give each poster its own favorite lines, or hang quote plaques.
+                </p>
+              </div>
+            ) : wallFilter === 'quotes' ? (
+              wallQuoteItems.length === 0 ? (
+                <div className="p-8 sm:p-12 text-center sm:text-left">
+                  <p className="text-sm font-semibold text-[#FFFFFF]">No favorite quote lines yet</p>
+                  <p className="text-xs text-[#8C8C8C] mt-1 max-w-md">
+                    Click any poster on The Wall to add lines to it, or add favorite lines when uploading posters.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 border-t border-l border-[#262626]">
+                  {wallQuoteItems.map((item, qIdx) => (
+                    <article
+                      key={item.id}
+                      onClick={() => setLightboxPosterId(item.posterId)}
+                      className="p-5 sm:p-6 bg-[#000000] hover:bg-[#0A0A0A] border-r border-b border-[#262626] flex items-start gap-4 cursor-pointer transition-colors"
+                    >
+                      {item.imageUrl ? (
+                        <img
+                          src={item.imageUrl}
+                          alt={item.author || 'Poster'}
+                          className="w-12 h-12 object-cover border border-[#262626] shrink-0"
+                        />
+                      ) : (
+                        <div className="w-12 h-12 border border-[#262626] bg-[#0A0A0A] flex items-center justify-center font-mono text-xs font-semibold text-[#FF5500] shrink-0">
+                          {String(qIdx + 1).padStart(2, '0')}
+                        </div>
+                      )}
+
+                      <div className="min-w-0 flex-1 space-y-2">
+                        <p className="text-sm sm:text-base font-semibold text-[#FFFFFF] leading-[1.45]">
+                          &ldquo;{item.line}&rdquo;
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                          <span className="font-mono text-[#FF5500]">
+                            #{String(qIdx + 1).padStart(2, '0')}
+                          </span>
+                          {item.author && (
+                            <span className="font-mono text-[#14B8A6]">
+                              — {item.author}
+                            </span>
+                          )}
+                          {item.pinned && (
+                            <span className="text-[#FF5500] font-mono">· PINNED</span>
+                          )}
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )
+            ) : filteredWallPosters.length === 0 ? (
+              <div className="p-8 sm:p-12 text-center sm:text-left">
+                <p className="text-sm font-semibold text-[#FFFFFF]">No photo posters yet</p>
+                <p className="text-xs text-[#8C8C8C] mt-1 max-w-md">
+                  Upload photos in &ldquo;Add Posters&rdquo; or switch to &ldquo;Everything&rdquo; to view your quote plaques.
                 </p>
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 border-t border-l border-[#262626]">
-                {sortedPosters.map((poster, idx) => {
+                {filteredWallPosters.map((poster, idx) => {
                   const indexStr = String(idx + 1).padStart(2, '0');
                   const isPlaque = poster.layout === 'plaque' || !poster.imageUrl;
                   const isFull = poster.layout === 'full' && Boolean(poster.imageUrl);
+                  const allLines = getPosterAllLines(poster);
+                  const primaryQuote = poster.quote.trim();
+                  const extraLines = primaryQuote
+                    ? allLines.filter((l) => l !== primaryQuote)
+                    : allLines;
+                  const visibleLines = extraLines.slice(0, 4);
+                  const remainingLinesCount = extraLines.length - visibleLines.length;
 
                   return (
                     <article
@@ -760,6 +1285,11 @@ export const MotivationWorkspace: React.FC = () => {
                           {poster.author && (
                             <span className="text-xs font-medium text-[#E5E5E5] truncate">
                               {poster.author}
+                            </span>
+                          )}
+                          {allLines.length > 0 && (
+                            <span className="font-mono text-[10px] text-[#14B8A6] border border-[#262626] px-1.5 py-0.5 rounded-[2px] shrink-0">
+                              {allLines.length} {allLines.length === 1 ? 'line' : 'lines'}
                             </span>
                           )}
                         </div>
@@ -790,32 +1320,78 @@ export const MotivationWorkspace: React.FC = () => {
 
                       {/* Poster Body by Layout */}
                       {isPlaque ? (
-                        <div className="p-6 sm:p-8 flex-1 flex flex-col justify-center bg-[#0A0A0A] min-h-[240px]">
-                          <p className="text-lg sm:text-xl font-bold text-[#FFFFFF] tracking-[-0.02em] leading-[1.3]">
-                            &ldquo;{poster.quote}&rdquo;
-                          </p>
+                        <div className="p-6 sm:p-7 flex-1 flex flex-col justify-between gap-4 bg-[#0A0A0A] min-h-[240px]">
+                          <div className="space-y-3">
+                            {primaryQuote && (
+                              <p className="text-lg sm:text-xl font-bold text-[#FFFFFF] tracking-[-0.02em] leading-[1.3]">
+                                &ldquo;{primaryQuote}&rdquo;
+                              </p>
+                            )}
+                            {visibleLines.length > 0 && (
+                              <div className="space-y-2">
+                                {visibleLines.map((line, lIdx) => (
+                                  <div key={lIdx} className="flex items-start gap-2.5">
+                                    <span className="font-mono text-[11px] text-[#FF5500] mt-0.5 shrink-0">
+                                      {String(lIdx + 1).padStart(2, '0')}
+                                    </span>
+                                    <p
+                                      className={`${
+                                        !primaryQuote && lIdx === 0
+                                          ? 'text-base sm:text-lg font-bold text-[#FFFFFF]'
+                                          : 'text-xs sm:text-sm text-[#E5E5E5]'
+                                      } leading-[1.5]`}
+                                    >
+                                      {line}
+                                    </p>
+                                  </div>
+                                ))}
+                                {remainingLinesCount > 0 && (
+                                  <p className="text-[11px] font-mono text-[#14B8A6]">
+                                    +{remainingLinesCount} more {remainingLinesCount === 1 ? 'line' : 'lines'} — tap to view
+                                  </p>
+                                )}
+                              </div>
+                            )}
+                          </div>
                           {poster.author && (
-                            <span className="mt-4 font-mono text-xs text-[#14B8A6]">
+                            <span className="font-mono text-xs text-[#14B8A6]">
                               — {poster.author}
                             </span>
                           )}
                         </div>
                       ) : isFull ? (
-                        <div className="relative flex-1 min-h-[280px] bg-[#0A0A0A] overflow-hidden">
+                        <div className="relative flex-1 flex flex-col bg-[#0A0A0A] overflow-hidden">
                           <img
                             src={poster.imageUrl}
                             alt={poster.author || 'Wall poster'}
                             className="w-full h-72 object-cover"
                           />
-                          {(poster.quote || poster.author) && (
-                            <div className="p-4 bg-[#000000]/95 border-t border-[#262626]">
-                              {poster.quote && (
+                          {(primaryQuote || extraLines.length > 0 || poster.author) && (
+                            <div className="p-4 bg-[#000000]/95 border-t border-[#262626] space-y-2 flex-1">
+                              {primaryQuote && (
                                 <p className="text-sm font-semibold text-[#FFFFFF] leading-[1.4]">
-                                  &ldquo;{poster.quote}&rdquo;
+                                  &ldquo;{primaryQuote}&rdquo;
                                 </p>
                               )}
+                              {visibleLines.length > 0 && (
+                                <div className="space-y-1.5 pt-1">
+                                  {visibleLines.map((line, lIdx) => (
+                                    <div key={lIdx} className="flex items-start gap-2">
+                                      <span className="font-mono text-[10px] text-[#FF5500] mt-0.5 shrink-0">
+                                        {String(lIdx + 1).padStart(2, '0')}
+                                      </span>
+                                      <p className="text-xs text-[#E5E5E5] leading-[1.5]">{line}</p>
+                                    </div>
+                                  ))}
+                                  {remainingLinesCount > 0 && (
+                                    <p className="text-[11px] font-mono text-[#14B8A6]">
+                                      +{remainingLinesCount} more lines
+                                    </p>
+                                  )}
+                                </div>
+                              )}
                               {poster.author && (
-                                <span className="block mt-1 font-mono text-[11px] text-[#14B8A6]">
+                                <span className="block pt-1 font-mono text-[11px] text-[#14B8A6]">
                                   — {poster.author}
                                 </span>
                               )}
@@ -831,11 +1407,34 @@ export const MotivationWorkspace: React.FC = () => {
                               className="w-full h-56 object-cover"
                             />
                           </div>
-                          {poster.quote && (
-                            <div className="p-5 flex-1 flex flex-col justify-between">
-                              <p className="text-sm font-medium text-[#E5E5E5] leading-[1.6]">
-                                &ldquo;{poster.quote}&rdquo;
-                              </p>
+                          {(primaryQuote || visibleLines.length > 0) && (
+                            <div className="p-5 flex-1 flex flex-col justify-between gap-3">
+                              <div className="space-y-2.5">
+                                {primaryQuote && (
+                                  <p className="text-sm font-semibold text-[#FFFFFF] leading-[1.5]">
+                                    &ldquo;{primaryQuote}&rdquo;
+                                  </p>
+                                )}
+                                {visibleLines.length > 0 && (
+                                  <div className="space-y-1.5">
+                                    {visibleLines.map((line, lIdx) => (
+                                      <div key={lIdx} className="flex items-start gap-2">
+                                        <span className="font-mono text-[10px] text-[#FF5500] mt-0.5 shrink-0">
+                                          {String(lIdx + 1).padStart(2, '0')}
+                                        </span>
+                                        <p className="text-xs sm:text-[13px] text-[#E5E5E5] leading-[1.55]">
+                                          {line}
+                                        </p>
+                                      </div>
+                                    ))}
+                                    {remainingLinesCount > 0 && (
+                                      <p className="text-[11px] font-mono text-[#14B8A6]">
+                                        +{remainingLinesCount} more {remainingLinesCount === 1 ? 'line' : 'lines'} — tap to view
+                                      </p>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
                             </div>
                           )}
                         </div>
@@ -1228,23 +1827,115 @@ export const MotivationWorkspace: React.FC = () => {
                   <span className="font-mono text-xs font-semibold text-[#FF5500]">04</span>
                   <h2 className="text-lg font-bold text-[#FFFFFF] flex items-center gap-2">
                     <Target className="w-4 h-4 text-[#FF5500]" strokeWidth={1.5} />
-                    <span>Goals</span>
+                    <span>Dreams &amp; Goals</span>
                   </h2>
                 </div>
                 <p className="text-xs text-[#8C8C8C] mt-0.5">
-                  Click any goal to open its dedicated detail page with milestones, metrics, why, and progress journal.
+                  Organize Goals inside Dreams. Tick checklist items on any goal to grow its completion percentage, or open a goal for its full gallery &amp; log.
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setIsGoalFormOpen(!isGoalFormOpen)}
-                className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 bg-[#FFFFFF] hover:bg-[#FF5500] text-[#000000] hover:text-[#FFFFFF] text-xs font-semibold rounded-[2px] transition-colors duration-150 cursor-pointer"
-              >
-                <Plus className="w-4 h-4" strokeWidth={2} />
-                <span>{isGoalFormOpen ? 'Close' : 'New Goal'}</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsDreamFormOpen(!isDreamFormOpen);
+                    setIsGoalFormOpen(false);
+                  }}
+                  className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#262626] hover:border-[#14B8A6] text-xs font-medium text-[#FFFFFF] rounded-[2px] transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  <span>{isDreamFormOpen ? 'Close Dream' : 'New Dream'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsGoalFormOpen(!isGoalFormOpen);
+                    setIsDreamFormOpen(false);
+                  }}
+                  className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 bg-[#FFFFFF] hover:bg-[#FF5500] text-[#000000] hover:text-[#FFFFFF] text-xs font-semibold rounded-[2px] transition-colors duration-150 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" strokeWidth={2} />
+                  <span>{isGoalFormOpen ? 'Close' : 'New Goal'}</span>
+                </button>
+              </div>
             </div>
+
+            {/* New Dream Form */}
+            {isDreamFormOpen && (
+              <form
+                onSubmit={handleCreateDream}
+                className="p-5 sm:p-8 border-b border-[#14B8A6] bg-[#0A0A0A] space-y-4"
+              >
+                <div className="text-xs font-semibold text-[#14B8A6]">
+                  Create a New Dream Container
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-[#8C8C8C] mb-1">
+                      Dream Title *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Health, Wealth, Impact..."
+                      value={newDreamTitle}
+                      onChange={(e) => setNewDreamTitle(e.target.value)}
+                      className="w-full min-h-[40px] px-3 text-xs bg-[#000000] border border-[#262626] rounded-[2px] text-[#FFFFFF] focus:outline-none focus:border-[#14B8A6]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[#8C8C8C] mb-1">
+                      Domain
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Career, Financial, Personal"
+                      value={newDreamDomain}
+                      onChange={(e) => setNewDreamDomain(e.target.value)}
+                      className="w-full min-h-[40px] px-3 text-xs bg-[#000000] border border-[#262626] rounded-[2px] text-[#FFFFFF] focus:outline-none focus:border-[#14B8A6]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[#8C8C8C] mb-1">
+                      Target Year
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 2032"
+                      value={newDreamTargetYear}
+                      onChange={(e) => setNewDreamTargetYear(e.target.value)}
+                      className="w-full min-h-[40px] px-3 text-xs font-mono bg-[#000000] border border-[#262626] rounded-[2px] text-[#FFFFFF] focus:outline-none focus:border-[#14B8A6]"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <input
+                    type="text"
+                    placeholder="Vision: What does this dream look like when it's real?"
+                    value={newDreamVision}
+                    onChange={(e) => setNewDreamVision(e.target.value)}
+                    className="w-full min-h-[40px] px-3 text-xs bg-[#000000] border border-[#262626] rounded-[2px] text-[#E5E5E5] focus:outline-none focus:border-[#14B8A6]"
+                  />
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      placeholder="Why this dream matters to you..."
+                      value={newDreamWhy}
+                      onChange={(e) => setNewDreamWhy(e.target.value)}
+                      className="flex-1 min-h-[40px] px-3 text-xs bg-[#000000] border border-[#262626] rounded-[2px] text-[#E5E5E5] focus:outline-none focus:border-[#14B8A6]"
+                    />
+                    <button
+                      type="submit"
+                      className="min-h-[40px] px-4 bg-[#FFFFFF] hover:bg-[#14B8A6] text-[#000000] text-xs font-semibold rounded-[2px] cursor-pointer shrink-0"
+                    >
+                      Save Dream
+                    </button>
+                  </div>
+                </div>
+              </form>
+            )}
 
             {/* New Goal Form */}
             {isGoalFormOpen && (
@@ -1253,7 +1944,7 @@ export const MotivationWorkspace: React.FC = () => {
                 onPaste={handleGoalCoverPaste}
                 className="p-5 sm:p-8 border-b border-[#FFFFFF] bg-[#0A0A0A] space-y-4"
               >
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                   <div className="sm:col-span-2">
                     <label className="block text-xs font-medium text-[#8C8C8C] mb-1">
                       Goal Title *
@@ -1269,7 +1960,24 @@ export const MotivationWorkspace: React.FC = () => {
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-[#8C8C8C] mb-1">
-                      Horizon
+                      Inside Dream
+                    </label>
+                    <select
+                      value={goalDreamId}
+                      onChange={(e) => setGoalDreamId(e.target.value)}
+                      className="w-full min-h-[42px] px-3 text-xs bg-[#000000] border border-[#262626] rounded-[2px] text-[#FFFFFF] focus:outline-none focus:border-[#14B8A6]"
+                    >
+                      <option value="">No Dream Linked</option>
+                      {data.dreams.map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.title}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[#8C8C8C] mb-1">
+                      Timeframe
                     </label>
                     <select
                       value={goalHorizon}
@@ -1285,22 +1993,10 @@ export const MotivationWorkspace: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="block text-xs font-medium text-[#8C8C8C] mb-1">
-                      Category
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Career, Health, Wealth, Craft"
-                      value={goalCategory}
-                      onChange={(e) => setGoalCategory(e.target.value)}
-                      className="w-full min-h-[40px] px-3 text-xs bg-[#000000] border border-[#262626] rounded-[2px] text-[#FFFFFF] focus:outline-none focus:border-[#14B8A6]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-[#8C8C8C] mb-1">
-                      Target Outcome (Definition of Done)
+                      Target Outcome (What &ldquo;done&rdquo; looks like)
                     </label>
                     <input
                       type="text"
@@ -1310,29 +2006,78 @@ export const MotivationWorkspace: React.FC = () => {
                       className="w-full min-h-[40px] px-3 text-xs bg-[#000000] border border-[#262626] rounded-[2px] text-[#FFFFFF] focus:outline-none focus:border-[#14B8A6]"
                     />
                   </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[#8C8C8C] mb-1">
+                      Deadline (optional)
+                    </label>
+                    <input
+                      type="date"
+                      value={goalDeadline}
+                      onChange={(e) => setGoalDeadline(e.target.value)}
+                      className="w-full min-h-[40px] px-3 text-xs font-mono bg-[#000000] border border-[#262626] rounded-[2px] text-[#FFFFFF] focus:outline-none focus:border-[#14B8A6]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[#8C8C8C] mb-1">
+                      Tag / Category
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Career, Financial, Personal"
+                      value={goalCategory}
+                      onChange={(e) => setGoalCategory(e.target.value)}
+                      className="w-full min-h-[40px] px-3 text-xs bg-[#000000] border border-[#262626] rounded-[2px] text-[#FFFFFF] focus:outline-none focus:border-[#14B8A6]"
+                    />
+                  </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-medium text-[#8C8C8C] mb-1">
-                    Why This Goal Matters
-                  </label>
-                  <textarea
-                    rows={2}
-                    placeholder="Why do you want this deeply?"
-                    value={goalWhy}
-                    onChange={(e) => setGoalWhy(e.target.value)}
-                    className="w-full p-3 text-xs bg-[#000000] border border-[#262626] rounded-[2px] text-[#E5E5E5] focus:outline-none focus:border-[#14B8A6]"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-[#8C8C8C] mb-1">
+                      Goal Checklist Items (one step per line)
+                    </label>
+                    <textarea
+                      rows={3}
+                      placeholder="Step 1: Research & plan
+Step 2: Execute v1
+Step 3: Final milestone"
+                      value={goalChecklistText}
+                      onChange={(e) => setGoalChecklistText(e.target.value)}
+                      className="w-full p-3 text-xs bg-[#000000] border border-[#262626] rounded-[2px] text-[#FFFFFF] focus:outline-none focus:border-[#14B8A6]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[#8C8C8C] mb-1">
+                      Why This Goal Matters
+                    </label>
+                    <textarea
+                      rows={3}
+                      placeholder="Why do you want this deeply?"
+                      value={goalWhy}
+                      onChange={(e) => setGoalWhy(e.target.value)}
+                      className="w-full p-3 text-xs bg-[#000000] border border-[#262626] rounded-[2px] text-[#E5E5E5] focus:outline-none focus:border-[#14B8A6]"
+                    />
+                  </div>
                 </div>
 
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-2 flex-1">
+                  <div className="flex flex-wrap items-center gap-3 flex-1">
+                    <label className="inline-flex items-center gap-2 text-xs text-[#E5E5E5] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={goalCurrentFocus}
+                        onChange={(e) => setGoalCurrentFocus(e.target.checked)}
+                        className="accent-[#FF5500]"
+                      />
+                      <span>Mark as Current Focus</span>
+                    </label>
+
                     <input
                       type="url"
-                      placeholder="Optional cover image URL (or Ctrl+V anywhere above)"
+                      placeholder="Cover image URL (or Ctrl+V)"
                       value={goalCoverUrl.startsWith('data:') ? 'Image attached' : goalCoverUrl}
                       onChange={(e) => setGoalCoverUrl(e.target.value)}
-                      className="flex-1 min-w-[200px] min-h-[38px] px-3 text-xs bg-[#000000] border border-[#262626] rounded-[2px] text-[#FFFFFF] focus:outline-none focus:border-[#14B8A6]"
+                      className="flex-1 min-w-[180px] min-h-[38px] px-3 text-xs bg-[#000000] border border-[#262626] rounded-[2px] text-[#FFFFFF] focus:outline-none focus:border-[#14B8A6]"
                     />
                     <label className="min-h-[38px] inline-flex items-center gap-1.5 px-3 border border-[#262626] hover:border-[#14B8A6] text-xs text-[#FFFFFF] rounded-[2px] cursor-pointer">
                       <Upload className="w-3.5 h-3.5" strokeWidth={1.5} />
@@ -1356,121 +2101,445 @@ export const MotivationWorkspace: React.FC = () => {
               </form>
             )}
 
-            {/* Goals Grid */}
-            {data.goals.length === 0 ? (
-              <div className="p-8 sm:p-12">
-                <p className="text-sm font-semibold text-[#FFFFFF]">No goals created yet</p>
-                <p className="text-xs text-[#8C8C8C] mt-1 max-w-md">
-                  Click &ldquo;New Goal&rdquo; to define a goal, then click any goal card to open its full blueprint page.
-                </p>
+            {/* Dreams & Scope Filter Bar */}
+            <div className="p-5 sm:px-8 border-b border-[#262626] bg-[#0A0A0A] space-y-4">
+              {/* View Scope Tabs */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setSelectedDreamFilter('all')}
+                  className={`min-h-[34px] px-3 text-xs font-medium rounded-[2px] border cursor-pointer ${
+                    selectedDreamFilter === 'all'
+                      ? 'bg-[#FFFFFF] text-[#000000] border-[#FFFFFF] font-semibold'
+                      : 'bg-[#000000] text-[#8C8C8C] border-[#262626] hover:text-[#FFFFFF]'
+                  }`}
+                >
+                  All Goals ({data.goals.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedDreamFilter('focus')}
+                  className={`min-h-[34px] px-3 text-xs font-medium rounded-[2px] border cursor-pointer ${
+                    selectedDreamFilter === 'focus'
+                      ? 'bg-[#FF5500] text-[#FFFFFF] border-[#FF5500] font-semibold'
+                      : 'bg-[#000000] text-[#E5E5E5] border-[#262626] hover:border-[#FF5500]'
+                  }`}
+                >
+                  Current Focus ({data.goals.filter((g) => g.currentFocus).length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedDreamFilter('checklist')}
+                  className={`min-h-[34px] px-3 text-xs font-medium rounded-[2px] border cursor-pointer ${
+                    selectedDreamFilter === 'checklist'
+                      ? 'bg-[#14B8A6] text-[#000000] border-[#14B8A6] font-semibold'
+                      : 'bg-[#000000] text-[#E5E5E5] border-[#262626] hover:border-[#14B8A6]'
+                  }`}
+                >
+                  Master Checklist
+                </button>
               </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 border-t border-l border-[#262626]">
-                {data.goals.map((goal, idx) => {
-                  const pct = getGoalProgress(goal);
-                  const doneCount = goal.milestones.filter((m) => m.done).length;
 
-                  return (
-                    <article
-                      key={goal.id}
-                      onClick={() => setActiveGoalId(goal.id)}
-                      className="group bg-[#000000] hover:bg-[#0A0A0A] border-r border-b border-[#262626] flex flex-col justify-between cursor-pointer transition-colors duration-150"
-                    >
-                      {goal.coverImageUrl && (
-                        <div className="border-b border-[#262626] bg-[#0A0A0A] h-36 overflow-hidden">
-                          <img
-                            src={goal.coverImageUrl}
-                            alt={goal.title}
-                            className="w-full h-full object-cover"
-                          />
+              {/* Dreams Cards Strip */}
+              {data.dreams.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                  {data.dreams.map((dream) => {
+                    const dreamGoalsCount = data.goals.filter(
+                      (g) => g.dreamId === dream.id
+                    ).length;
+                    const dreamPct = getDreamProgress(dream.id, data.goals);
+                    const isDreamActive = selectedDreamFilter === dream.id;
+
+                    return (
+                      <button
+                        key={dream.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedDreamFilter(isDreamActive ? 'all' : dream.id);
+                          setGoalDreamId(dream.id);
+                        }}
+                        className={`p-3.5 text-left rounded-[2px] border transition-colors cursor-pointer space-y-2 ${
+                          isDreamActive
+                            ? 'bg-[#000000] border-[#FF5500]'
+                            : 'bg-[#000000] border-[#262626] hover:border-[#14B8A6]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-mono uppercase text-[#FF5500]">
+                            DREAM {dream.targetYear ? `· ${dream.targetYear}` : ''}
+                          </span>
+                          <span className="font-mono text-[11px] text-[#14B8A6]">
+                            {dreamPct !== null ? `${dreamPct}%` : '—'}
+                          </span>
                         </div>
+                        <div className="text-xs sm:text-sm font-bold text-[#FFFFFF] truncate">
+                          {dream.title}
+                        </div>
+                        <div className="space-y-1">
+                          <div className="w-full h-1 bg-[#262626]">
+                            <div
+                              className="h-full bg-[#14B8A6] transition-all duration-150"
+                              style={{ width: `${dreamPct ?? 0}%` }}
+                            />
+                          </div>
+                          <div className="text-[10px] font-mono text-[#8C8C8C]">
+                            {dreamGoalsCount} {dreamGoalsCount === 1 ? 'goal' : 'goals'} linked
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Selected Dream Vision & Reflections Callout */}
+              {(() => {
+                const selectedDream = data.dreams.find((d) => d.id === selectedDreamFilter);
+                if (!selectedDream) return null;
+                return (
+                  <div className="p-4 sm:p-5 bg-[#000000] border border-[#262626] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="space-y-1.5 min-w-0">
+                      <div className="flex items-center gap-2 text-[11px] font-mono text-[#FF5500]">
+                        <span>DREAM: {selectedDream.title.toUpperCase()}</span>
+                        {selectedDream.targetYear && (
+                          <span className="text-[#8C8C8C]">· TARGET {selectedDream.targetYear}</span>
+                        )}
+                      </div>
+                      {selectedDream.vision && (
+                        <p className="text-xs sm:text-sm text-[#FFFFFF] leading-[1.6] max-w-[75ch]">
+                          {selectedDream.vision}
+                        </p>
                       )}
+                      {selectedDream.why && (
+                        <p className="text-xs text-[#8C8C8C]">
+                          Why: <span className="text-[#E5E5E5]">{selectedDream.why}</span>
+                        </p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGoalDreamId(selectedDream.id);
+                        setGoalCategory(selectedDream.title);
+                        setIsGoalFormOpen(true);
+                      }}
+                      className="min-h-[36px] inline-flex items-center gap-1.5 px-3.5 py-1.5 border border-[#14B8A6] text-[#14B8A6] hover:bg-[#14B8A6] hover:text-[#000000] text-xs font-semibold rounded-[2px] cursor-pointer shrink-0"
+                    >
+                      <Plus className="w-3.5 h-3.5" strokeWidth={2} />
+                      <span>Add Goal in {selectedDream.title}</span>
+                    </button>
+                  </div>
+                );
+              })()}
+            </div>
 
-                      <div className="p-6 flex-1 flex flex-col justify-between gap-5">
-                        <div>
-                          <div className="flex items-center justify-between gap-2 mb-3">
-                            <div className="flex items-center gap-2 text-xs min-w-0">
-                              <span className="font-mono font-semibold text-[#FF5500]">
-                                {String(idx + 1).padStart(2, '0')}
-                              </span>
-                              <span className="text-[#8C8C8C] truncate">
-                                {goal.category} · {goal.horizon}
-                              </span>
+            {/* Master Checklist View OR Goals Grid */}
+            {selectedDreamFilter === 'checklist' ? (
+              <div className="divide-y divide-[#262626]">
+                {data.goals.filter((g) => g.milestones.length > 0).length === 0 ? (
+                  <div className="p-8 text-xs text-[#8C8C8C]">
+                    No goal checklists yet.
+                  </div>
+                ) : (
+                  data.goals
+                    .filter((g) => g.milestones.length > 0)
+                    .map((goal) => {
+                      const pct = getGoalProgress(goal);
+                      const doneCount = goal.milestones.filter((m) => m.done).length;
+                      const dreamObj = data.dreams.find((d) => d.id === goal.dreamId);
+
+                      return (
+                        <div key={goal.id} className="p-5 sm:p-6 bg-[#000000] space-y-3">
+                          <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div className="flex flex-wrap items-center gap-2 min-w-0">
+                              <button
+                                type="button"
+                                onClick={() => setActiveGoalId(goal.id)}
+                                className="text-sm sm:text-base font-bold text-[#FFFFFF] hover:text-[#14B8A6] cursor-pointer text-left"
+                              >
+                                {goal.title}
+                              </button>
+                              {dreamObj && (
+                                <span className="px-2 py-0.5 text-[10px] font-mono border border-[#262626] text-[#14B8A6] rounded-[2px]">
+                                  {dreamObj.title}
+                                </span>
+                              )}
                             </div>
-
-                            <span
-                              className={`px-2 py-0.5 text-[10px] font-semibold rounded-[2px] capitalize shrink-0 ${
-                                goal.status === 'completed'
-                                  ? 'bg-[#14B8A6] text-[#000000]'
-                                  : goal.status === 'paused'
-                                  ? 'border border-[#262626] text-[#8C8C8C]'
-                                  : 'border border-[#FF5500] text-[#FF5500]'
-                              }`}
-                            >
-                              {goal.status}
+                            <span className="font-mono text-xs font-bold text-[#14B8A6]">
+                              {doneCount}/{goal.milestones.length} · {pct}%
                             </span>
                           </div>
 
-                          <h3 className="text-base sm:text-lg font-bold text-[#FFFFFF] group-hover:text-[#14B8A6] transition-colors leading-[1.3] mb-2">
-                            {goal.title}
-                          </h3>
-
-                          {(goal.outcome || goal.why) && (
-                            <p className="text-xs text-[#8C8C8C] line-clamp-2 leading-[1.6]">
-                              {goal.outcome || goal.why}
-                            </p>
-                          )}
-                        </div>
-
-                        <div className="space-y-3 pt-3 border-t border-[#262626]">
-                          <div className="space-y-1.5">
-                            <div className="flex items-center justify-between text-[11px] font-mono">
-                              <span className="text-[#8C8C8C]">
-                                {doneCount}/{goal.milestones.length} milestones
-                              </span>
-                              <span className="text-[#14B8A6] font-semibold">{pct}%</span>
-                            </div>
-                            <div className="w-full h-1.5 bg-[#262626]">
-                              <div
-                                className="h-full bg-[#14B8A6]"
-                                style={{ width: `${pct}%` }}
-                              />
-                            </div>
-                          </div>
-
-                          <div className="flex items-center justify-between text-xs font-medium text-[#FFFFFF]">
-                            <span>Open full goal page</span>
-                            <ArrowRight
-                              className="w-3.5 h-3.5 text-[#14B8A6]"
-                              strokeWidth={1.5}
+                          <div className="w-full h-1.5 bg-[#262626]">
+                            <div
+                              className="h-full bg-[#14B8A6] transition-all duration-150"
+                              style={{ width: `${pct}%` }}
                             />
                           </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1">
+                            {goal.milestones.map((ms) => (
+                              <button
+                                key={ms.id}
+                                type="button"
+                                onClick={() => handleToggleGoalChecklist(goal.id, ms.id)}
+                                className="px-3 py-2 bg-[#0A0A0A] border border-[#262626] hover:border-[#14B8A6] flex items-center gap-2.5 text-left rounded-[2px] cursor-pointer"
+                              >
+                                <span
+                                  className={`w-4 h-4 rounded-[2px] border flex items-center justify-center shrink-0 ${
+                                    ms.done
+                                      ? 'bg-[#14B8A6] border-[#14B8A6] text-[#000000]'
+                                      : 'border-[#8C8C8C]'
+                                  }`}
+                                >
+                                  {ms.done && <Check className="w-3 h-3" strokeWidth={2.5} />}
+                                </span>
+                                <span
+                                  className={`text-xs ${
+                                    ms.done ? 'line-through text-[#8C8C8C]' : 'text-[#FFFFFF]'
+                                  }`}
+                                >
+                                  {ms.title}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
                         </div>
-                      </div>
-                    </article>
-                  );
-                })}
+                      );
+                    })
+                )}
               </div>
+            ) : (
+              (() => {
+                const visibleGoals = data.goals.filter((g) => {
+                  if (selectedDreamFilter === 'focus') return Boolean(g.currentFocus);
+                  if (
+                    selectedDreamFilter !== 'all' &&
+                    selectedDreamFilter !== 'checklist'
+                  ) {
+                    return g.dreamId === selectedDreamFilter;
+                  }
+                  return true;
+                });
+
+                if (visibleGoals.length === 0) {
+                  return (
+                    <div className="p-8 sm:p-12">
+                      <p className="text-sm font-semibold text-[#FFFFFF]">
+                        No goals in this view yet
+                      </p>
+                      <p className="text-xs text-[#8C8C8C] mt-1 max-w-md">
+                        Click &ldquo;New Goal&rdquo; to add a goal with its checklist items and start tracking completion %.
+                      </p>
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 border-t border-l border-[#262626]">
+                    {visibleGoals.map((goal, idx) => {
+                      const pct = getGoalProgress(goal);
+                      const doneCount = goal.milestones.filter((m) => m.done).length;
+                      const dreamObj = data.dreams.find((d) => d.id === goal.dreamId);
+                      const galleryCount = goal.galleryImages?.length || (goal.coverImageUrl ? 1 : 0);
+
+                      return (
+                        <article
+                          key={goal.id}
+                          className="group bg-[#000000] hover:bg-[#0A0A0A] border-r border-b border-[#262626] flex flex-col justify-between transition-colors duration-150"
+                        >
+                          {goal.coverImageUrl && (
+                            <div
+                              onClick={() => setActiveGoalId(goal.id)}
+                              className="relative border-b border-[#262626] bg-[#0A0A0A] h-40 overflow-hidden cursor-pointer"
+                            >
+                              <img
+                                src={goal.coverImageUrl}
+                                alt={goal.title}
+                                className="w-full h-full object-cover"
+                              />
+                              {galleryCount > 1 && (
+                                <span className="absolute bottom-2 right-2 px-2 py-0.5 text-[10px] font-mono bg-[#000000]/90 border border-[#262626] text-[#FFFFFF] rounded-[2px]">
+                                  {galleryCount} photos
+                                </span>
+                              )}
+                            </div>
+                          )}
+
+                          <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between gap-4">
+                            <div className="space-y-3">
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="flex flex-wrap items-center gap-1.5 text-[11px] min-w-0">
+                                  <span className="font-mono font-semibold text-[#FF5500]">
+                                    {String(idx + 1).padStart(2, '0')}
+                                  </span>
+                                  {dreamObj && (
+                                    <span className="px-1.5 py-0.5 border border-[#262626] text-[#14B8A6] rounded-[2px] truncate">
+                                      {dreamObj.title}
+                                    </span>
+                                  )}
+                                  <span className="text-[#8C8C8C] font-mono truncate">
+                                    {goal.horizon}
+                                  </span>
+                                </div>
+
+                                <div className="flex items-center gap-1 shrink-0">
+                                  {goal.currentFocus && (
+                                    <span className="px-1.5 py-0.5 text-[10px] font-mono bg-[#FF5500] text-[#FFFFFF] rounded-[2px]">
+                                      FOCUS
+                                    </span>
+                                  )}
+                                  <span
+                                    className={`px-2 py-0.5 text-[10px] font-semibold rounded-[2px] capitalize ${
+                                      goal.status === 'completed'
+                                        ? 'bg-[#14B8A6] text-[#000000]'
+                                        : goal.status === 'paused'
+                                        ? 'border border-[#262626] text-[#8C8C8C]'
+                                        : 'border border-[#FF5500] text-[#FF5500]'
+                                    }`}
+                                  >
+                                    {goal.status}
+                                  </span>
+                                </div>
+                              </div>
+
+                              <div>
+                                <h3
+                                  onClick={() => setActiveGoalId(goal.id)}
+                                  className="text-base sm:text-lg font-bold text-[#FFFFFF] hover:text-[#14B8A6] transition-colors leading-[1.3] cursor-pointer"
+                                >
+                                  {goal.title}
+                                </h3>
+                                {goal.deadline && (
+                                  <div className="font-mono text-[11px] text-[#8C8C8C] mt-1">
+                                    Deadline: <span className="text-[#E5E5E5]">{goal.deadline}</span>
+                                  </div>
+                                )}
+                              </div>
+
+                              {(goal.outcome || goal.why) && (
+                                <p className="text-xs text-[#8C8C8C] line-clamp-2 leading-[1.6]">
+                                  {goal.outcome || goal.why}
+                                </p>
+                              )}
+
+                              {/* Completion Progress Bar */}
+                              <div className="space-y-1.5 pt-1">
+                                <div className="flex items-center justify-between text-[11px] font-mono">
+                                  <span className="text-[#8C8C8C]">
+                                    Checklist: {doneCount}/{goal.milestones.length}
+                                  </span>
+                                  <span className="text-[#14B8A6] font-bold">{pct}%</span>
+                                </div>
+                                <div className="w-full h-2 bg-[#262626]">
+                                  <div
+                                    className="h-full bg-[#14B8A6] transition-all duration-150"
+                                    style={{ width: `${pct}%` }}
+                                  />
+                                </div>
+                              </div>
+
+                              {/* Interactive Inline Checklist (Ticking increases completion %!) */}
+                              <div className="space-y-1.5 pt-1">
+                                {goal.milestones.map((ms) => (
+                                  <button
+                                    key={ms.id}
+                                    type="button"
+                                    onClick={(e) => handleToggleGoalChecklist(goal.id, ms.id, e)}
+                                    className="w-full px-2.5 py-1.5 bg-[#0A0A0A] border border-[#262626] hover:border-[#14B8A6] flex items-start gap-2.5 text-left rounded-[2px] transition-colors cursor-pointer"
+                                  >
+                                    <span
+                                      className={`mt-0.5 w-3.5 h-3.5 rounded-[2px] border flex items-center justify-center shrink-0 ${
+                                        ms.done
+                                          ? 'bg-[#14B8A6] border-[#14B8A6] text-[#000000]'
+                                          : 'border-[#8C8C8C]'
+                                      }`}
+                                    >
+                                      {ms.done && <Check className="w-2.5 h-2.5" strokeWidth={2.5} />}
+                                    </span>
+                                    <span
+                                      className={`text-xs leading-[1.4] ${
+                                        ms.done ? 'line-through text-[#8C8C8C]' : 'text-[#E5E5E5]'
+                                      }`}
+                                    >
+                                      {ms.title}
+                                    </span>
+                                  </button>
+                                ))}
+
+                                <form
+                                  onSubmit={(e) => handleAddInlineChecklistItem(goal.id, e)}
+                                  className="flex items-center gap-1.5 pt-1"
+                                >
+                                  <input
+                                    type="text"
+                                    placeholder="+ Add checklist item..."
+                                    value={inlineChecklistDrafts[goal.id] || ''}
+                                    onChange={(e) =>
+                                      setInlineChecklistDrafts((prev) => ({
+                                        ...prev,
+                                        [goal.id]: e.target.value,
+                                      }))
+                                    }
+                                    className="flex-1 min-w-0 px-2.5 py-1 text-[11px] bg-[#0A0A0A] border border-[#262626] rounded-[2px] text-[#FFFFFF] placeholder:text-[#8C8C8C] focus:outline-none focus:border-[#14B8A6]"
+                                  />
+                                  <button
+                                    type="submit"
+                                    className="px-2 py-1 text-[11px] font-semibold border border-[#262626] hover:border-[#14B8A6] text-[#E5E5E5] rounded-[2px] cursor-pointer"
+                                  >
+                                    Add
+                                  </button>
+                                </form>
+                              </div>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => setActiveGoalId(goal.id)}
+                              className="pt-3 border-t border-[#262626] flex items-center justify-between text-xs font-medium text-[#FFFFFF] hover:text-[#14B8A6] cursor-pointer"
+                            >
+                              <span>Open full goal page</span>
+                              <ArrowRight
+                                className="w-3.5 h-3.5 text-[#14B8A6]"
+                                strokeWidth={1.5}
+                              />
+                            </button>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                );
+              })()
             )}
           </section>
         )}
       </main>
 
-      {/* Poster Full-Screen Lightbox Modal */}
+      {/* Poster Full-Screen Lightbox Modal (with Per-Poster Lines Editor) */}
       {lightboxPoster && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#000000]/90"
-          onClick={() => setLightboxPosterId(null)}
+          onClick={() => {
+            setLightboxPosterId(null);
+            setLightboxNewLine('');
+          }}
         >
           <div
             className="bg-[#000000] border border-[#FFFFFF] rounded-[2px] max-w-3xl w-full max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-5 py-3.5 border-b border-[#262626] flex items-center justify-between">
-              <span className="text-xs font-mono text-[#FF5500]">
-                {lightboxPoster.author || 'Wall Poster'}
-              </span>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-xs font-mono text-[#FF5500] truncate">
+                  {lightboxPoster.author || 'Wall Poster'}
+                </span>
+                <span className="font-mono text-[11px] text-[#8C8C8C]">
+                  · {getPosterAllLines(lightboxPoster).length}{' '}
+                  {getPosterAllLines(lightboxPoster).length === 1 ? 'line' : 'lines'}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => handleTogglePinPoster(lightboxPoster.id)}
@@ -1482,7 +2551,10 @@ export const MotivationWorkspace: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setLightboxPosterId(null)}
+                  onClick={() => {
+                    setLightboxPosterId(null);
+                    setLightboxNewLine('');
+                  }}
                   className="p-1.5 border border-[#262626] text-[#FFFFFF] rounded-[2px] cursor-pointer"
                 >
                   <X className="w-4 h-4" strokeWidth={1.5} />
@@ -1495,23 +2567,91 @@ export const MotivationWorkspace: React.FC = () => {
                 <img
                   src={lightboxPoster.imageUrl}
                   alt={lightboxPoster.author || 'Poster'}
-                  className="max-h-[60vh] w-auto object-contain"
+                  className="max-h-[52vh] w-auto object-contain"
                 />
               </div>
             )}
 
-            {lightboxPoster.quote && (
-              <div className="p-6 sm:p-8 space-y-2">
-                <p className="text-lg sm:text-2xl font-bold text-[#FFFFFF] leading-[1.3]">
-                  &ldquo;{lightboxPoster.quote}&rdquo;
-                </p>
-                {lightboxPoster.author && (
-                  <p className="font-mono text-xs text-[#14B8A6]">
-                    — {lightboxPoster.author}
+            <div className="p-6 sm:p-8 space-y-6">
+              {lightboxPoster.quote && (
+                <div className="space-y-2 pb-5 border-b border-[#262626]">
+                  <p className="text-lg sm:text-2xl font-bold text-[#FFFFFF] leading-[1.3]">
+                    &ldquo;{lightboxPoster.quote}&rdquo;
+                  </p>
+                  {lightboxPoster.author && (
+                    <p className="font-mono text-xs text-[#14B8A6]">
+                      — {lightboxPoster.author}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {/* Poster's Own Favorite Lines */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-[#FFFFFF]">
+                    Poster Lines &amp; Quotes ({(lightboxPoster.lines || []).length})
+                  </span>
+                </div>
+
+                {(lightboxPoster.lines || []).length > 0 ? (
+                  <div className="border border-[#262626] divide-y divide-[#262626] bg-[#0A0A0A]">
+                    {(lightboxPoster.lines || []).map((line, lIdx) => (
+                      <div
+                        key={lIdx}
+                        className="px-4 py-3 flex items-start justify-between gap-3"
+                      >
+                        <div className="flex items-start gap-3 min-w-0">
+                          <span className="font-mono text-xs font-semibold text-[#FF5500] mt-0.5 shrink-0">
+                            {String(lIdx + 1).padStart(2, '0')}
+                          </span>
+                          <p className="text-sm text-[#E5E5E5] leading-[1.6] break-words">
+                            {line}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleRemoveLineFromPoster(lightboxPoster.id, line, lIdx)
+                          }
+                          className="p-1 text-[#8C8C8C] hover:text-[#FF5500] cursor-pointer shrink-0"
+                          title="Remove line"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-[#8C8C8C]">
+                    No extra lines on this poster yet. Add favorite lines below.
                   </p>
                 )}
+
+                <form
+                  onSubmit={(e) => handleAddLinesToPoster(lightboxPoster.id, e)}
+                  className="space-y-2 pt-2"
+                >
+                  <textarea
+                    rows={2}
+                    placeholder="Add one or more favorite lines to this poster (one per line)..."
+                    value={lightboxNewLine}
+                    onChange={(e) => setLightboxNewLine(e.target.value)}
+                    className="w-full p-3 text-xs bg-[#0A0A0A] border border-[#262626] rounded-[2px] text-[#FFFFFF] placeholder:text-[#8C8C8C] focus:outline-none focus:border-[#14B8A6] leading-[1.6]"
+                  />
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={!lightboxNewLine.trim()}
+                      className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-1.5 bg-[#FFFFFF] hover:bg-[#FF5500] text-[#000000] hover:text-[#FFFFFF] disabled:opacity-40 text-xs font-semibold rounded-[2px] transition-colors cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" strokeWidth={2} />
+                      <span>Add to Poster</span>
+                    </button>
+                  </div>
+                </form>
               </div>
-            )}
+            </div>
           </div>
         </div>
       )}
@@ -1549,11 +2689,23 @@ export const MotivationWorkspace: React.FC = () => {
                 />
               )}
 
-              {liftPoster && liftPoster.quote ? (
-                <div className="space-y-1.5">
+              {liftPoster && getPosterPrimaryQuote(liftPoster) ? (
+                <div className="space-y-2">
                   <p className="text-lg sm:text-xl font-bold text-[#FFFFFF] leading-[1.35]">
-                    &ldquo;{liftPoster.quote}&rdquo;
+                    &ldquo;{getPosterPrimaryQuote(liftPoster)}&rdquo;
                   </p>
+                  {liftPoster.lines && liftPoster.lines.length > 1 && (
+                    <div className="space-y-1 pt-1">
+                      {liftPoster.lines
+                        .filter((l) => l !== getPosterPrimaryQuote(liftPoster))
+                        .slice(0, 3)
+                        .map((line, lIdx) => (
+                          <p key={lIdx} className="text-xs text-[#E5E5E5] leading-[1.5]">
+                            · {line}
+                          </p>
+                        ))}
+                    </div>
+                  )}
                   {liftPoster.author && (
                     <p className="font-mono text-xs text-[#14B8A6]">
                       — {liftPoster.author}

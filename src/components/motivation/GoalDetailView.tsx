@@ -10,8 +10,10 @@ import {
   Calendar,
 } from 'lucide-react';
 import {
-  compressImageToDataUrl,
+  compressAndUploadMotivationImage,
+  deleteMotivationStorageImage,
   getGoalProgress,
+  type DreamRecord,
   type GoalRecord,
   type GoalStatus,
 } from '../../lib/motivationStorage';
@@ -19,6 +21,7 @@ import { getLocalDateString } from '../../lib/parsaveStorage';
 
 interface GoalDetailViewProps {
   goal: GoalRecord;
+  dreams: DreamRecord[];
   index: number;
   onBack: () => void;
   onUpdate: (updated: GoalRecord) => void;
@@ -27,6 +30,7 @@ interface GoalDetailViewProps {
 
 export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
   goal,
+  dreams,
   index,
   onBack,
   onUpdate,
@@ -68,16 +72,22 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
   };
 
   const handleToggleMilestone = (msId: string) => {
+    const nextMilestones = goal.milestones.map((m) =>
+      m.id === msId ? { ...m, done: !m.done } : m
+    );
+    const allDone = nextMilestones.length > 0 && nextMilestones.every((m) => m.done);
     patchGoal({
-      milestones: goal.milestones.map((m) =>
-        m.id === msId ? { ...m, done: !m.done } : m
-      ),
+      milestones: nextMilestones,
+      status: allDone ? 'completed' : goal.status === 'completed' ? 'active' : goal.status,
     });
   };
 
   const handleDeleteMilestone = (msId: string) => {
+    const nextMilestones = goal.milestones.filter((m) => m.id !== msId);
+    const allDone = nextMilestones.length > 0 && nextMilestones.every((m) => m.done);
     patchGoal({
-      milestones: goal.milestones.filter((m) => m.id !== msId),
+      milestones: nextMilestones,
+      status: allDone ? 'completed' : goal.status === 'completed' ? 'active' : goal.status,
     });
   };
 
@@ -126,9 +136,15 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
       if (item.type.startsWith('image/')) {
         const blob = item.getAsFile();
         if (blob) {
-          const dataUrl = await compressImageToDataUrl(blob, 1100, 0.82);
-          setCoverUrlDraft(dataUrl);
-          patchGoal({ coverImageUrl: dataUrl });
+          const imageUrl = await compressAndUploadMotivationImage(blob, 'goals', 1100, 0.82);
+          setCoverUrlDraft(imageUrl);
+          const nextGallery = Array.from(
+            new Set([...(goal.galleryImages || []), imageUrl].filter(Boolean))
+          );
+          patchGoal({
+            coverImageUrl: goal.coverImageUrl || imageUrl,
+            galleryImages: nextGallery,
+          });
           setIsEditingCover(false);
         }
         break;
@@ -137,12 +153,30 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
   };
 
   const handleCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const dataUrl = await compressImageToDataUrl(file, 1100, 0.82);
-    setCoverUrlDraft(dataUrl);
-    patchGoal({ coverImageUrl: dataUrl });
+    const files = e.target.files ? Array.from(e.target.files) : [];
+    if (files.length === 0) return;
+    const uploaded = await Promise.all(
+      files.map((file) => compressAndUploadMotivationImage(file, 'goals', 1100, 0.82))
+    );
+    const firstUrl = uploaded[0];
+    setCoverUrlDraft(firstUrl);
+    const nextGallery = Array.from(
+      new Set([...(goal.galleryImages || []), ...uploaded].filter(Boolean))
+    );
+    patchGoal({
+      coverImageUrl: goal.coverImageUrl || firstUrl,
+      galleryImages: nextGallery,
+    });
     setIsEditingCover(false);
+  };
+
+  const handleRemoveGalleryImage = (url: string) => {
+    void deleteMotivationStorageImage(url);
+    const nextGallery = (goal.galleryImages || []).filter((u) => u !== url);
+    patchGoal({
+      galleryImages: nextGallery,
+      coverImageUrl: goal.coverImageUrl === url ? nextGallery[0] || '' : goal.coverImageUrl,
+    });
   };
 
   return (
@@ -159,7 +193,19 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
             <span>Back to Motivation Corner</span>
           </button>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => patchGoal({ currentFocus: !goal.currentFocus })}
+              className={`min-h-[38px] px-3 text-xs font-medium rounded-[2px] border cursor-pointer ${
+                goal.currentFocus
+                  ? 'border-[#FF5500] text-[#FF5500] bg-[#0A0A0A]'
+                  : 'border-[#262626] text-[#8C8C8C] hover:text-[#FFFFFF]'
+              }`}
+            >
+              {goal.currentFocus ? 'Current Focus ★' : 'Set Focus'}
+            </button>
+
             <select
               value={goal.status}
               onChange={(e) => patchGoal({ status: e.target.value as GoalStatus })}
@@ -210,8 +256,33 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
                 onClick={() => setIsEditingCover(!isEditingCover)}
                 className="absolute top-3 right-3 px-2.5 py-1.5 bg-[#000000]/90 border border-[#FFFFFF] text-[11px] font-medium text-[#FFFFFF] rounded-[2px] cursor-pointer"
               >
-                Change Cover
+                + Cover / Photos
               </button>
+            </div>
+          )}
+
+          {(goal.galleryImages && goal.galleryImages.length > 1) && (
+            <div className="px-6 py-3 border-b border-[#262626] bg-[#0A0A0A] flex items-center gap-2.5 overflow-x-auto">
+              {goal.galleryImages.map((imgUrl, gIdx) => (
+                <div key={imgUrl + gIdx} className="relative shrink-0 group">
+                  <img
+                    src={imgUrl}
+                    alt={`${goal.title} photo ${gIdx + 1}`}
+                    onClick={() => patchGoal({ coverImageUrl: imgUrl })}
+                    className={`w-20 h-14 object-cover border cursor-pointer ${
+                      goal.coverImageUrl === imgUrl ? 'border-[#FF5500]' : 'border-[#262626]'
+                    }`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveGalleryImage(imgUrl)}
+                    className="absolute -top-1.5 -right-1.5 w-4 h-4 bg-[#000000] border border-[#262626] text-[#FF5500] text-[10px] flex items-center justify-center rounded-[2px] opacity-0 group-hover:opacity-100 cursor-pointer"
+                    title="Remove photo"
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
             </div>
           )}
 
@@ -222,21 +293,44 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
                   GOAL {String(index + 1).padStart(2, '0')}
                 </span>
                 <span className="text-[#262626]">/</span>
-                <input
-                  type="text"
-                  value={goal.category}
-                  onChange={(e) => patchGoal({ category: e.target.value })}
-                  className="bg-transparent border-b border-transparent focus:border-[#14B8A6] text-[#14B8A6] font-medium focus:outline-none w-28"
-                  aria-label="Category"
-                />
+                <select
+                  value={goal.dreamId || ''}
+                  onChange={(e) => {
+                    const nextDreamId = e.target.value || undefined;
+                    const foundDream = dreams.find((d) => d.id === nextDreamId);
+                    patchGoal({
+                      dreamId: nextDreamId,
+                      category: foundDream ? foundDream.title : goal.category,
+                    });
+                  }}
+                  className="bg-[#0A0A0A] border border-[#262626] px-2 py-1 text-xs text-[#14B8A6] font-medium rounded-[2px] focus:outline-none focus:border-[#14B8A6]"
+                  aria-label="Linked Dream"
+                >
+                  <option value="">No Dream Linked</option>
+                  {dreams.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      Dream: {d.title}
+                    </option>
+                  ))}
+                </select>
                 <span className="text-[#262626]">/</span>
                 <input
                   type="text"
                   value={goal.horizon}
                   onChange={(e) => patchGoal({ horizon: e.target.value })}
-                  className="bg-transparent border-b border-transparent focus:border-[#14B8A6] text-[#8C8C8C] font-mono focus:outline-none w-28"
-                  aria-label="Horizon"
+                  className="bg-transparent border-b border-transparent focus:border-[#14B8A6] text-[#8C8C8C] font-mono focus:outline-none w-24"
+                  aria-label="Timeframe"
                 />
+                <span className="text-[#262626]">/</span>
+                <label className="inline-flex items-center gap-1 text-[#8C8C8C]">
+                  <span>Due:</span>
+                  <input
+                    type="date"
+                    value={goal.deadline || ''}
+                    onChange={(e) => patchGoal({ deadline: e.target.value || undefined })}
+                    className="bg-transparent font-mono text-[#FFFFFF] text-xs focus:outline-none"
+                  />
+                </label>
               </div>
 
               {!goal.coverImageUrl && (
@@ -282,6 +376,7 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
                     <input
                       type="file"
                       accept="image/*"
+                      multiple
                       onChange={handleCoverUpload}
                       className="hidden"
                     />
@@ -341,7 +436,7 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
               <div className="flex items-center justify-between text-xs">
                 <span className="font-medium text-[#E5E5E5] flex items-center gap-1.5">
                   <Target className="w-3.5 h-3.5 text-[#FF5500]" strokeWidth={1.5} />
-                  <span>Overall Progress ({doneMilestones}/{goal.milestones.length} milestones)</span>
+                  <span>Goal Completion ({doneMilestones}/{goal.milestones.length} checklist items)</span>
                 </span>
                 <span className="font-mono font-bold text-[#14B8A6]">{progress}%</span>
               </div>
@@ -377,7 +472,7 @@ export const GoalDetailView: React.FC<GoalDetailViewProps> = ({
             <div className="flex items-center justify-between pb-3 border-b border-[#262626]">
               <div className="flex items-center gap-2">
                 <span className="font-mono text-xs font-semibold text-[#FF5500]">02</span>
-                <h2 className="text-base font-bold text-[#FFFFFF]">Milestones &amp; Steps</h2>
+                <h2 className="text-base font-bold text-[#FFFFFF]">Goal Checklist</h2>
               </div>
               <span className="font-mono text-xs text-[#14B8A6]">
                 {doneMilestones}/{goal.milestones.length}
