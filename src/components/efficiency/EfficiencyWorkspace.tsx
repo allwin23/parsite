@@ -660,31 +660,31 @@ export const EfficiencyWorkspace: React.FC<EfficiencyWorkspaceProps> = ({
         </div>
       </header>
 
-      {/* Top KPI Summary: Layered Hero Telemetry in APK, Classic 4-Col Grid on Web */}
+      {/* Top KPI Summary: Swiss 1px Hairline Telemetry Strip in APK, Classic 4-Col Grid on Web */}
       {apkLayout ? (
-        <section className="px-3 py-3 space-y-2.5 bg-[#000000] border-b border-[#262626]">
-          {/* Primary Hero Pair */}
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="apk-hero-blue rounded-xl p-3.5 flex flex-col justify-between gap-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-[#FFFFFF] flex items-center gap-1.5">
-                  <Gauge className="w-3.5 h-3.5 text-[#14B8A6]" strokeWidth={2} />
+        <section className="bg-[#000000] border-b border-[#262626]">
+          {/* Primary Telemetry Row (1px Hairline Split) */}
+          <div className="grid grid-cols-2 divide-x divide-[#262626] border-b border-[#262626]">
+            <div className="px-3.5 py-2.5 bg-[#000000] flex flex-col justify-between gap-1.5">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[11px] font-medium text-[#FFFFFF] flex items-center gap-1.5">
+                  <Gauge className="w-3.5 h-3.5 text-[#14B8A6]" strokeWidth={1.75} />
                   <span>Overall</span>
                 </span>
-                <span className="font-mono text-[9px] uppercase tracking-wider px-1.5 py-0.5 border border-[#262626] rounded text-[#8C8C8C]">
+                <span className="font-mono text-[9px] uppercase tracking-wider text-[#737373]">
                   All-Time
                 </span>
               </div>
 
               <div>
-                <div className="text-2xl font-bold text-[#FFFFFF] font-mono tracking-tight">
+                <div className="text-xl font-bold text-[#FFFFFF] font-mono tracking-tight leading-none">
                   {overallStats.combinedEfficiency !== null
                     ? `${overallStats.combinedEfficiency}%`
                     : '—'}
                 </div>
-                <div className="w-full h-1.5 bg-[#262626] rounded-full overflow-hidden my-1.5">
+                <div className="w-full h-[2px] bg-[#262626] overflow-hidden my-1.5">
                   <div
-                    className="h-full bg-[#14B8A6] rounded-full transition-all duration-300"
+                    className="h-full bg-[#14B8A6] transition-all duration-300"
                     style={{ width: `${overallStats.combinedEfficiency ?? 0}%` }}
                   />
                 </div>
@@ -698,35 +698,35 @@ export const EfficiencyWorkspace: React.FC<EfficiencyWorkspaceProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('weekly')}
-              className={`apk-hero-orange rounded-xl p-3.5 flex flex-col justify-between gap-2.5 text-left active:scale-[0.98] transition-all cursor-pointer ${
-                activeTab === 'weekly' ? 'ring-1 ring-[#FF5500]' : ''
+              className={`px-3.5 py-2.5 bg-[#000000] active:bg-[#0A0A0A] flex flex-col justify-between gap-1.5 text-left transition-colors cursor-pointer ${
+                activeTab === 'weekly' ? 'ring-1 ring-inset ring-[#FF5500]' : ''
               }`}
               title="Open Weekly Stats"
             >
-              <div className="flex items-center justify-between w-full">
-                <span className="text-[11px] font-semibold text-[#FFFFFF] flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5 text-[#FF5500]" strokeWidth={2} />
+              <div className="flex items-center justify-between w-full gap-1">
+                <span className="text-[11px] font-medium text-[#FFFFFF] flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-[#FF5500]" strokeWidth={1.75} />
                   <span>This Week</span>
                 </span>
-                <span className="font-mono text-[10px] font-semibold text-[#FF5500] bg-[#FF5500]/15 px-1.5 py-0.5 rounded">
+                <span className="font-mono text-[10px] font-semibold text-[#FF5500]">
                   Stats →
                 </span>
               </div>
 
               <div>
                 <div className="flex items-baseline justify-between gap-1">
-                  <span className="text-2xl font-bold text-[#FFFFFF] font-mono tracking-tight">
+                  <span className="text-xl font-bold text-[#FFFFFF] font-mono tracking-tight leading-none">
                     {currentWeekStats.combinedEfficiency !== null
                       ? `${currentWeekStats.combinedEfficiency}%`
                       : '—'}
                   </span>
-                  <span className="font-mono text-[11px] text-[#14B8A6]">
+                  <span className="font-mono text-[10px] text-[#8C8C8C]">
                     {currentWeekStats.hours}h
                   </span>
                 </div>
-                <div className="w-full h-1.5 bg-[#262626] rounded-full overflow-hidden my-1.5">
+                <div className="w-full h-[2px] bg-[#262626] overflow-hidden my-1.5">
                   <div
-                    className="h-full bg-[#FF5500] rounded-full transition-all duration-300"
+                    className="h-full bg-[#FF5500] transition-all duration-300"
                     style={{ width: `${currentWeekStats.combinedEfficiency ?? 0}%` }}
                   />
                 </div>
@@ -738,28 +738,28 @@ export const EfficiencyWorkspace: React.FC<EfficiencyWorkspaceProps> = ({
             </button>
           </div>
 
-          {/* Secondary Recovery Biometrics Strip */}
-          <div className="grid grid-cols-2 gap-2.5">
+          {/* Secondary Recovery Biometrics Row (1px Hairline Split) */}
+          <div className="grid grid-cols-2 divide-x divide-[#262626]">
             <button
               type="button"
               onClick={() => setActiveTab('checkin')}
-              className="apk-mini-tile rounded-lg px-3 py-2 flex items-center justify-between gap-2 text-left active:scale-[0.98] transition-transform cursor-pointer"
+              className="px-3.5 py-2 bg-[#000000] active:bg-[#0A0A0A] flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
             >
               <div className="min-w-0">
                 <div className="flex items-center gap-1 text-[10px] text-[#8C8C8C]">
-                  <Moon className="w-3 h-3 text-[#14B8A6]" strokeWidth={2} />
+                  <Moon className="w-3 h-3 text-[#14B8A6]" strokeWidth={1.75} />
                   <span>Avg Sleep</span>
                 </div>
-                <div className="font-mono text-sm font-bold text-[#FFFFFF] mt-0.5">
+                <div className="font-mono text-xs font-bold text-[#FFFFFF] mt-0.5">
                   {monthStats.avgSleep !== null ? `${monthStats.avgSleep}h` : '—'}
-                  <span className="text-[10px] font-normal text-[#8C8C8C]">
+                  <span className="text-[10px] font-normal text-[#737373]">
                     {' '}/ {data.dailySleepTarget}h
                   </span>
                 </div>
               </div>
-              <div className="w-10 h-1.5 bg-[#262626] rounded-full overflow-hidden shrink-0">
+              <div className="w-9 h-[2px] bg-[#262626] overflow-hidden shrink-0">
                 <div
-                  className="h-full bg-[#14B8A6] rounded-full"
+                  className="h-full bg-[#14B8A6]"
                   style={{
                     width: `${
                       monthStats.avgSleep !== null
@@ -774,23 +774,23 @@ export const EfficiencyWorkspace: React.FC<EfficiencyWorkspaceProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('checkin')}
-              className="apk-mini-tile rounded-lg px-3 py-2 flex items-center justify-between gap-2 text-left active:scale-[0.98] transition-transform cursor-pointer"
+              className="px-3.5 py-2 bg-[#000000] active:bg-[#0A0A0A] flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
             >
               <div className="min-w-0">
                 <div className="flex items-center gap-1 text-[10px] text-[#8C8C8C]">
-                  <Dumbbell className="w-3 h-3 text-[#FF5500]" strokeWidth={2} />
+                  <Dumbbell className="w-3 h-3 text-[#FF5500]" strokeWidth={1.75} />
                   <span>Avg Protein</span>
                 </div>
-                <div className="font-mono text-sm font-bold text-[#FFFFFF] mt-0.5">
+                <div className="font-mono text-xs font-bold text-[#FFFFFF] mt-0.5">
                   {monthStats.avgProtein !== null ? `${monthStats.avgProtein}g` : '—'}
-                  <span className="text-[10px] font-normal text-[#6E7585]">
+                  <span className="text-[10px] font-normal text-[#737373]">
                     {' '}/ {data.dailyProteinTarget}g
                   </span>
                 </div>
               </div>
-              <div className="w-10 h-1.5 bg-white/[0.08] rounded-full overflow-hidden shrink-0">
+              <div className="w-9 h-[2px] bg-[#262626] overflow-hidden shrink-0">
                 <div
-                  className="h-full bg-[#FF5500] rounded-full"
+                  className="h-full bg-[#FF5500]"
                   style={{
                     width: `${
                       monthStats.avgProtein !== null

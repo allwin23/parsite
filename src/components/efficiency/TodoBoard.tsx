@@ -390,15 +390,9 @@ export const TodoBoard: React.FC<TodoBoardProps> = ({
     return (
       <div
         key={item.id}
-        className={
-          apkLayout
-            ? `rounded-xl overflow-hidden transition-all duration-150 ${
-                item.starred && !item.completed
-                  ? 'apk-task-card-starred'
-                  : 'apk-task-card'
-              }`
-            : 'bg-[#000000]'
-        }
+        className={`bg-[#000000] ${
+          item.starred && !item.completed ? 'border-l-2 border-l-[#FF5500]' : ''
+        }`}
       >
         <div
           onClick={() => {
@@ -459,7 +453,7 @@ export const TodoBoard: React.FC<TodoBoardProps> = ({
                       else if (item.date === tomorrowStr) applyDateScope('tomorrow');
                       else applyDateScope('custom', item.date);
                     }}
-                    className={`font-mono px-2 py-0.5 rounded-md border cursor-pointer ${
+                    className={`font-mono px-1.5 py-0.5 rounded-[2px] border cursor-pointer ${
                       isDatePast
                         ? 'border-[#FF5500]/50 text-[#FF5500] bg-[#000000]'
                         : 'border-[#262626] text-[#8C8C8C] hover:text-[#FFFFFF] bg-[#000000]'
@@ -471,13 +465,13 @@ export const TodoBoard: React.FC<TodoBoardProps> = ({
                 )}
 
                 {showTopicPill && (
-                  <span className="text-[#8C8C8C] bg-[#000000] border border-[#262626] px-2 py-0.5 rounded-md">
+                  <span className="text-[#8C8C8C] bg-[#000000] border border-[#262626] px-1.5 py-0.5 rounded-[2px]">
                     {topicLabel}
                   </span>
                 )}
 
                 {subtasks.length > 0 && (
-                  <span className="font-mono text-[#14B8A6] bg-[#14B8A6]/10 px-1.5 py-0.5 rounded">
+                  <span className="font-mono text-[#14B8A6] border border-[#262626] px-1.5 py-0.5 rounded-[2px]">
                     {subDone}/{subtasks.length} steps
                   </span>
                 )}
@@ -508,13 +502,8 @@ export const TodoBoard: React.FC<TodoBoardProps> = ({
 
         {/* Google Tasks Style Inline Indented Subtasks (Tickable Directly on Opening Page) */}
         {subtasks.length > 0 && (
-          <div
-            className={`${
-              apkLayout
-                ? 'mx-3.5 mb-2.5 pl-3 border-l border-[#14B8A6]/30 border-t border-t-white/[0.05] pt-1.5'
-                : 'pl-11 pr-3.5 sm:pl-14 sm:pr-6 pb-3 -mt-1'
-            } space-y-0.5`}
-          >
+          <div className="pl-11 pr-3.5 sm:pl-14 sm:pr-6 pb-3 -mt-1 space-y-0.5">
+            <div className="border-l border-[#262626] pl-2.5 space-y-0.5">
             {subtasks.map((sub) => (
               <div
                 key={sub.id}
@@ -552,6 +541,7 @@ export const TodoBoard: React.FC<TodoBoardProps> = ({
                 </span>
               </div>
             ))}
+            </div>
           </div>
         )}
       </div>
@@ -927,18 +917,14 @@ export const TodoBoard: React.FC<TodoBoardProps> = ({
           )}
 
           {/* Calm Single-Line "Add item" Trigger */}
-          <div className={apkLayout ? 'px-3 pt-3 pb-2' : ''}>
+          <div>
             <button
               type="button"
               onClick={openComposer}
-              className={
-                apkLayout
-                  ? 'w-full px-3.5 py-3 rounded-xl apk-mini-tile border border-[#14B8A6]/30 hover:border-[#14B8A6]/60 flex items-center gap-3 text-left transition-all active:scale-[0.99] cursor-pointer group'
-                  : 'w-full px-3.5 sm:px-6 py-3.5 border-b border-[#262626] bg-[#000000] hover:bg-[#0A0A0A] flex items-center gap-3 text-left transition-colors cursor-pointer group'
-              }
+              className="w-full px-3.5 sm:px-6 py-3.5 border-b border-[#262626] bg-[#000000] hover:bg-[#0A0A0A] active:bg-[#0A0A0A] flex items-center gap-3 text-left transition-colors cursor-pointer group"
             >
-              <span className="w-6 h-6 rounded-full bg-[#14B8A6]/15 flex items-center justify-center text-[#14B8A6] group-hover:text-[#FFFFFF] shrink-0">
-                <Plus className="w-4 h-4" strokeWidth={2.25} />
+              <span className="w-6 h-6 rounded-[2px] border border-[#262626] group-hover:border-[#14B8A6] flex items-center justify-center text-[#14B8A6] group-hover:text-[#FFFFFF] shrink-0 transition-colors">
+                <Plus className="w-3.5 h-3.5" strokeWidth={2.25} />
               </span>
               <span className="text-sm text-[#8C8C8C] group-hover:text-[#FFFFFF]">
                 Add item{navMode === 'topic' ? ` in ${selectedTopic}` : ''}
@@ -948,7 +934,7 @@ export const TodoBoard: React.FC<TodoBoardProps> = ({
           </div>
 
           {/* Calm Items Feed */}
-          <div className="flex-1 pb-6">
+          <div className={`flex-1 ${apkLayout ? 'pb-20' : 'pb-6'}`}>
             {pendingTodos.length === 0 ? (
               <div className="px-6 py-16 text-center space-y-2">
                 <p className="text-sm font-semibold text-[#FFFFFF]">
@@ -976,7 +962,7 @@ export const TodoBoard: React.FC<TodoBoardProps> = ({
                 )}
               </div>
             ) : (
-              <div className={apkLayout ? 'px-3 space-y-2.5' : 'divide-y divide-[#1A1A1A]'}>
+              <div className="divide-y divide-[#1A1A1A]">
                 {pendingTodos.map((item) => renderTaskRow(item))}
               </div>
             )}
@@ -985,11 +971,9 @@ export const TodoBoard: React.FC<TodoBoardProps> = ({
           {/* Collapsible Completed Section */}
           {completedTodos.length > 0 && (
             <div
-              className={
-                apkLayout
-                  ? 'mx-3 mb-20 rounded-xl bg-[#000000] border border-[#262626] overflow-hidden'
-                  : 'border-t border-[#262626] bg-[#050505]'
-              }
+              className={`border-t border-[#262626] ${
+                apkLayout ? 'bg-[#000000] pb-20' : 'bg-[#050505]'
+              }`}
             >
               <div className="px-4 sm:px-6 py-3 flex items-center justify-between">
                 <button
@@ -1015,13 +999,7 @@ export const TodoBoard: React.FC<TodoBoardProps> = ({
               </div>
 
               {showCompletedSection && (
-                <div
-                  className={
-                    apkLayout
-                      ? 'px-2.5 pb-2.5 space-y-2 border-t border-white/[0.06] pt-2'
-                      : 'divide-y divide-[#1A1A1A] border-t border-[#262626]'
-                  }
-                >
+                <div className="divide-y divide-[#1A1A1A] border-t border-[#262626]">
                   {completedTodos.map((item) => renderTaskRow(item))}
                 </div>
               )}
@@ -1030,17 +1008,17 @@ export const TodoBoard: React.FC<TodoBoardProps> = ({
         </div>
       </div>
 
-      {/* Google Tasks Floating Action Button (+) */}
+      {/* Google Tasks Action Button (+) */}
       <button
         type="button"
         onClick={openComposer}
         className={`${
           apkLayout ? 'flex' : 'flex lg:hidden'
-        } fixed bottom-[72px] right-4 z-40 w-13 h-13 rounded-2xl ${
+        } fixed bottom-[72px] right-4 z-40 w-12 h-12 rounded-[4px] ${
           apkLayout
-            ? 'bg-[#FFFFFF] hover:bg-[#E5E5E5] text-[#000000] border border-[#FFFFFF] shadow-[0_10px_28px_rgba(255,255,255,0.18)]'
-            : 'bg-[#FF5500] hover:bg-[#FFFFFF] text-[#FFFFFF] hover:text-[#000000] border border-[#FF5500] shadow-[0_10px_30px_rgba(255,85,0,0.42)] ring-1 ring-white/25'
-        } items-center justify-center active:scale-90 transition-all duration-150 cursor-pointer`}
+            ? 'bg-[#FFFFFF] hover:bg-[#E5E5E5] text-[#000000] border border-[#FFFFFF]'
+            : 'bg-[#FF5500] hover:bg-[#FFFFFF] text-[#FFFFFF] hover:text-[#000000] border border-[#FF5500]'
+        } items-center justify-center active:scale-95 transition-all duration-150 cursor-pointer`}
         title="New item"
         aria-label="New item"
       >

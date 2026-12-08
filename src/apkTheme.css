@@ -105,39 +105,19 @@
   border-color: var(--apk-accent);
 }
 
-/* Pure Black High-Contrast Pop-Out Sheets with Crisp White Framing */
+/* Pure Black High-Contrast Pop-Out Sheets with Crisp White Hairline */
 :root[data-apk="true"] .pop-sheet-panel {
   background-color: #000000;
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  border-top: 2px solid #FFFFFF;
-  box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.95), 0 24px 60px rgba(0, 0, 0, 0.98);
-}
-
-/* Pure Black Architectural Hierarchy Cards (Pure White & Signal Orange Line Weight) */
-:root[data-apk="true"] .apk-hero-blue {
-  background-color: #000000;
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  border-top: 2px solid #FFFFFF;
-}
-
-:root[data-apk="true"] .apk-hero-orange {
-  background-color: #000000;
-  border: 1px solid rgba(255, 85, 0, 0.45);
-  border-top: 2px solid #FF5500;
-}
-
-:root[data-apk="true"] .apk-mini-tile {
-  background-color: #000000;
   border: 1px solid #262626;
+  border-top: 1px solid #FFFFFF;
 }
 
-:root[data-apk="true"] .apk-task-card {
-  background-color: #000000;
-  border: 1px solid #262626;
-}
-
+/* Flat Pure Black Swiss 1px Line Geometry */
+:root[data-apk="true"] .apk-hero-blue,
+:root[data-apk="true"] .apk-hero-orange,
+:root[data-apk="true"] .apk-mini-tile,
+:root[data-apk="true"] .apk-task-card,
 :root[data-apk="true"] .apk-task-card-starred {
   background-color: #000000;
-  border: 1px solid rgba(255, 85, 0, 0.45);
-  border-left: 3px solid #FF5500;
+  border-color: #262626;
 }
