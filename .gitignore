@@ -9,7 +9,9 @@ lerna-debug.log*
 and 
 node_modules
 dist
+dist-apk
 dist-ssr
+*.apk
 *.local
 
 # Environment variables

@@ -94,7 +94,7 @@ export const BreakCorner: React.FC<BreakCornerProps> = ({
   const daysSince = stats.daysSinceLastBreak;
 
   return (
-    <section className="border border-[#262626] bg-[#000000]">
+    <section className="border-b sm:border border-[#262626] bg-[#000000]">
       {/* Section Header */}
       <div className="px-5 py-4 border-b border-[#262626] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>

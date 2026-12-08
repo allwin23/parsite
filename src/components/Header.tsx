@@ -50,30 +50,30 @@ export const Header: React.FC = () => {
 
   return (
     <header className="sticky top-0 z-30 bg-[#000000] border-b border-[#262626]">
-      <div className="px-6 sm:px-8 lg:px-12 py-5 space-y-5">
+      <div className="px-4 sm:px-8 lg:px-12 py-4 sm:py-5 space-y-4">
         {/* Top Control Row */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-center gap-3 flex-1 min-w-0">
+        <div className="flex items-center justify-between gap-2.5 sm:gap-4">
+          <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
             <button
               onClick={() => setIsMobileSidebarOpen(true)}
-              className="lg:hidden p-2 text-[#FFFFFF] border border-[#262626] hover:border-[#14B8A6] rounded-[2px] shrink-0 cursor-pointer"
+              className="lg:hidden min-h-[38px] px-2.5 text-[#FFFFFF] border border-[#262626] hover:border-[#14B8A6] rounded-[2px] shrink-0 cursor-pointer flex items-center justify-center"
               aria-label="Open sidebar"
             >
               <Menu className="w-4 h-4" strokeWidth={1.5} />
             </button>
 
             {/* Quick search input */}
-            <div className="relative flex-1 max-w-md">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#8C8C8C]">
+            <div className="relative flex-1 min-w-0 max-w-md">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#8C8C8C]">
                 <Search className="w-4 h-4" strokeWidth={1.5} />
               </div>
               <input
                 ref={searchInputRef}
                 type="text"
-                placeholder="Search prompts, tags, or content..."
+                placeholder="Search prompts..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-14 py-2 text-sm bg-[#0A0A0A] border border-[#262626] rounded-[2px] focus:outline-none focus:border-[#14B8A6] text-[#FFFFFF] placeholder:text-[#8C8C8C] transition-colors duration-150 ease-out"
+                className="w-full min-h-[38px] pl-9 pr-10 sm:pr-14 py-2 text-sm bg-[#0A0A0A] border border-[#262626] rounded-[2px] focus:outline-none focus:border-[#14B8A6] text-[#FFFFFF] placeholder:text-[#8C8C8C] transition-colors duration-150 ease-out"
               />
               <div className="absolute inset-y-0 right-0 pr-2.5 flex items-center">
                 {searchQuery ? (
@@ -97,16 +97,17 @@ export const Header: React.FC = () => {
           <div className="flex items-center shrink-0">
             <button
               onClick={() => openPromptModal('new')}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 bg-[#FFFFFF] hover:bg-[#FF5500] text-[#000000] hover:text-[#FFFFFF] text-[13px] font-semibold rounded-[2px] transition-colors duration-150 ease-out cursor-pointer"
+              className="min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 bg-[#FFFFFF] hover:bg-[#FF5500] text-[#000000] hover:text-[#FFFFFF] text-[13px] font-semibold rounded-[2px] transition-colors duration-150 ease-out cursor-pointer"
             >
               <Plus className="w-4 h-4" strokeWidth={2} />
-              <span>New Prompt</span>
+              <span className="hidden sm:inline">New Prompt</span>
+              <span className="sm:hidden">New</span>
             </button>
           </div>
         </div>
 
         {/* Editorial Title & Filter Axis */}
-        <div className="pt-5 border-t border-[#262626] flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div className="pt-3.5 sm:pt-5 border-t border-[#262626] flex flex-col lg:flex-row lg:items-end justify-between gap-3 sm:gap-4">
           <div className="min-w-0 space-y-1">
             <div className="flex items-center gap-3">
               {activeProject && (

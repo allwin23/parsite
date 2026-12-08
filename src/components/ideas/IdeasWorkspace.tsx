@@ -293,7 +293,7 @@ export const IdeasWorkspace: React.FC = () => {
     <div className="flex-1 overflow-y-auto bg-[#000000]">
       {/* Page Header */}
       <header className="border-b border-[#262626] bg-[#000000]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 py-6 sm:py-8 space-y-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 py-5 sm:py-7 space-y-4 sm:space-y-6">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-5">
             <div className="space-y-1.5">
               <div className="flex items-center gap-2">
@@ -444,7 +444,7 @@ export const IdeasWorkspace: React.FC = () => {
       </header>
 
       {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 py-8 sm:py-10 space-y-8">
+      <main className="max-w-7xl mx-auto px-3 sm:px-8 lg:px-12 py-4 sm:py-8 space-y-5 sm:space-y-8">
         {/* New Idea Capture Form */}
         {isIdeaFormOpen && (
           <form

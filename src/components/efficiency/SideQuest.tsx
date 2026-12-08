@@ -103,7 +103,7 @@ export const SideQuest: React.FC<SideQuestProps> = ({ folders, onChange }) => {
   );
 
   return (
-    <section className="border border-[#262626] bg-[#000000]">
+    <section className="border-b sm:border border-[#262626] bg-[#000000]">
       {/* Header */}
       <div className="px-5 py-4 border-b border-[#262626] flex flex-wrap items-center justify-between gap-3">
         <div>

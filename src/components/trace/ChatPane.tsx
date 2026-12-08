@@ -216,7 +216,7 @@ export const ChatPane: React.FC = () => {
   return (
     <div className="flex-1 flex flex-col h-full overflow-hidden bg-[#000000]">
       {/* 1. Task Header */}
-      <div className="bg-[#000000] border-b border-[#262626] px-4 sm:px-6 py-3 flex items-center justify-between gap-3 shrink-0">
+      <div className="bg-[#000000] border-b border-[#262626] px-4 sm:px-6 py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-3 shrink-0">
         <div className="flex items-center gap-3 min-w-0">
           <Terminal className="w-4 h-4 text-[#FF5500] shrink-0" strokeWidth={1.5} />
           <div className="min-w-0 flex items-center gap-3">

@@ -457,6 +457,7 @@ export function saveParsaveData(data: ParsaveData): void {
   localStorage.setItem(STORAGE_KEY, nextRaw);
   setLocalUpdatedAt('parsave', nowIso);
   scheduleWorkspacePush('parsave', data, nowIso);
+  window.dispatchEvent(new Event('parsave-telemetry-change'));
 }
 
 export function syncParsaveWorkspace(onHydrated: (data: ParsaveData) => void): Promise<void> {
@@ -469,6 +470,7 @@ export function syncParsaveWorkspace(onHydrated: (data: ParsaveData) => void): P
       if (typeof window === 'undefined') return;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(remoteData));
       setLocalUpdatedAt('parsave', updatedAtIso);
+      window.dispatchEvent(new Event('parsave-telemetry-change'));
     },
     onHydrated,
   });

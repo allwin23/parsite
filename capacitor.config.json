@@ -1,0 +1,13 @@
+{
+  "appId": "com.allspk.app",
+  "appName": "allspk",
+  "webDir": "dist-apk",
+  "backgroundColor": "#000000",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#000000",
+    "allowMixedContent": true
+  }
+}

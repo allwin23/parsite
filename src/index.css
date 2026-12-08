@@ -78,3 +78,44 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+@keyframes sheetBackdropFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sheetPopUp {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.pop-sheet-backdrop {
+  background: rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  animation: sheetBackdropFade 160ms ease-out;
+}
+
+.pop-sheet-panel {
+  background-color: #000000;
+  border-top: 2px solid #14B8A6;
+  box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.9), 0 24px 60px rgba(0, 0, 0, 0.95);
+  animation: sheetPopUp 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (min-width: 640px) {
+  .pop-sheet-panel {
+    border: 1px solid rgba(20, 184, 166, 0.45);
+    border-top-width: 2px;
+  }
+}

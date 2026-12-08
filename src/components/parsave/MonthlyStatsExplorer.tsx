@@ -146,7 +146,7 @@ export const MonthlyStatsExplorer: React.FC<MonthlyStatsExplorerProps> = ({ data
   };
 
   return (
-    <section className="border border-[#262626] bg-[#000000]">
+    <section className="border-b sm:border border-[#262626] bg-[#000000]">
       {/* Header + Year Switcher */}
       <div className="px-5 sm:px-8 py-5 border-b border-[#262626] flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>

@@ -10,6 +10,9 @@ import {
   Check,
   Copy,
   Download,
+  BarChart3,
+  Coffee,
+  LayoutGrid,
 } from 'lucide-react';
 import {
   COMPENSATION_TARGETS,
@@ -25,9 +28,12 @@ import {
 import { MonthlyStatsExplorer } from './MonthlyStatsExplorer';
 import { BreakCorner } from '../BreakCorner';
 
+type ParsaveSectionTab = 'ledger' | 'impact' | 'monthly' | 'breaks' | 'all';
+
 export const ParsaveWorkspace: React.FC = () => {
   const [data, setData] = useState<ParsaveData>(() => loadParsaveData());
   const [now, setNow] = useState<Date>(() => new Date());
+  const [activeTab, setActiveTab] = useState<ParsaveSectionTab>('ledger');
 
   // Hours form state
   const [hoursDate, setHoursDate] = useState<string>(() => getLocalDateString());
@@ -227,7 +233,7 @@ export const ParsaveWorkspace: React.FC = () => {
     <div className="flex-1 overflow-y-auto bg-[#000000]">
       {/* Page Header */}
       <header className="border-b border-[#262626] bg-[#000000]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 py-6 sm:py-8 flex flex-col md:flex-row md:items-end justify-between gap-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 py-5 sm:py-7 flex flex-col md:flex-row md:items-end justify-between gap-4 sm:gap-6">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2.5">
               <span className="w-2 h-2 bg-[#FF5500]" />
@@ -273,13 +279,79 @@ export const ParsaveWorkspace: React.FC = () => {
             </button>
           </div>
         </div>
+
+        {/* Section Quick-Access Bar */}
+        <div className="border-t border-[#262626] bg-[#050505]">
+          <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 flex items-center gap-1 overflow-x-auto scrollbar-none">
+            {(
+              [
+                {
+                  id: 'ledger',
+                  label: 'Work & Credits',
+                  icon: Clock,
+                  count: undefined,
+                },
+                {
+                  id: 'impact',
+                  label: 'Impact & Notes',
+                  icon: ShieldCheck,
+                  count: data.dependabilityItems.length,
+                },
+                {
+                  id: 'monthly',
+                  label: 'Monthly Stats',
+                  icon: BarChart3,
+                  count: undefined,
+                },
+                {
+                  id: 'breaks',
+                  label: 'Break Corner',
+                  icon: Coffee,
+                  count: data.breakLogs.length,
+                },
+                {
+                  id: 'all',
+                  label: 'All',
+                  icon: LayoutGrid,
+                  count: undefined,
+                },
+              ] as const
+            ).map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-2.5 text-xs font-semibold border-b-2 transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+                    isActive
+                      ? 'border-[#FF5500] text-[#FFFFFF] bg-[#0A0A0A]'
+                      : 'border-transparent text-[#8C8C8C] hover:text-[#E5E5E5]'
+                  }`}
+                >
+                  <Icon
+                    className={`w-3.5 h-3.5 ${isActive ? 'text-[#FF5500]' : 'text-[#8C8C8C]'}`}
+                    strokeWidth={1.75}
+                  />
+                  <span>{tab.label}</span>
+                  {typeof tab.count === 'number' && tab.count > 0 && (
+                    <span className="font-mono text-[10px] px-1.5 py-0.5 bg-[#121212] border border-[#262626] rounded-[2px] text-[#A3A3A3]">
+                      {tab.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </header>
 
       {/* Top 4-Column Summary KPI Grid */}
       <section className="border-b border-[#262626]">
-        <div className="max-w-7xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#262626]">
+        <div className="max-w-7xl mx-auto grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 divide-x divide-[#262626]">
           {/* KPI 1: Streak Maintainer */}
-          <div className="p-5 sm:p-8 bg-[#000000] flex flex-col justify-between gap-4">
+          <div className="p-4 sm:p-6 bg-[#000000] flex flex-col justify-between gap-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-[#8C8C8C] flex items-center gap-1.5">
                 <Flame className="w-3.5 h-3.5 text-[#FF5500]" strokeWidth={1.5} />
@@ -311,7 +383,7 @@ export const ParsaveWorkspace: React.FC = () => {
           </div>
 
           {/* KPI 2: Total Hours Worked */}
-          <div className="p-5 sm:p-8 bg-[#000000] flex flex-col justify-between gap-4">
+          <div className="p-4 sm:p-6 bg-[#000000] flex flex-col justify-between gap-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-[#8C8C8C] flex items-center gap-1.5">
                 <Clock className="w-3.5 h-3.5 text-[#14B8A6]" strokeWidth={1.5} />
@@ -336,7 +408,7 @@ export const ParsaveWorkspace: React.FC = () => {
           </div>
 
           {/* KPI 3: Total Credited in Parsave */}
-          <div className="p-5 sm:p-8 bg-[#000000] flex flex-col justify-between gap-4">
+          <div className="p-4 sm:p-6 bg-[#000000] flex flex-col justify-between gap-3 border-t lg:border-t-0 border-[#262626]">
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-[#8C8C8C] flex items-center gap-1.5">
                 <IndianRupee className="w-3.5 h-3.5 text-[#FF5500]" strokeWidth={1.5} />
@@ -358,7 +430,7 @@ export const ParsaveWorkspace: React.FC = () => {
           </div>
 
           {/* KPI 4: Target & Dependability */}
-          <div className="p-5 sm:p-8 bg-[#000000] flex flex-col justify-between gap-4">
+          <div className="p-4 sm:p-6 bg-[#000000] flex flex-col justify-between gap-3 border-t lg:border-t-0 border-[#262626]">
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-[#8C8C8C] flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-[#14B8A6]" strokeWidth={1.5} />
@@ -384,11 +456,12 @@ export const ParsaveWorkspace: React.FC = () => {
       </section>
 
       {/* Main Architectural Workspace */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 py-8 sm:py-10 space-y-8 sm:space-y-10">
+      <main className="max-w-7xl mx-auto px-0 sm:px-8 lg:px-12 py-0 sm:py-8 space-y-4 sm:space-y-8">
         {/* Row 1: Daily Hours + Compensation & Targets */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 border-t border-l border-[#262626]">
+        {(activeTab === 'ledger' || activeTab === 'all') && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 sm:border-t sm:border-l border-[#262626]">
           {/* Panel 01: Hours Calculator & Accumulator */}
-          <section className="bg-[#000000] border-r border-b border-[#262626] p-5 sm:p-8 flex flex-col">
+          <section className="bg-[#000000] lg:border-r border-b border-[#262626] p-4 sm:p-8 flex flex-col">
             <div className="flex items-center justify-between gap-3 pb-5 border-b border-[#262626]">
               <div>
                 <div className="flex items-center gap-2">
@@ -506,7 +579,7 @@ export const ParsaveWorkspace: React.FC = () => {
           </section>
 
           {/* Panel 02: Compensation & 3 Target Tiers */}
-          <section className="bg-[#000000] border-r border-b border-[#262626] p-5 sm:p-8 flex flex-col">
+          <section className="bg-[#000000] sm:border-r border-b border-[#262626] p-4 sm:p-8 flex flex-col">
             <div className="flex items-center justify-between gap-3 pb-5 border-b border-[#262626]">
               <div>
                 <div className="flex items-center gap-2">
@@ -705,11 +778,13 @@ export const ParsaveWorkspace: React.FC = () => {
             </div>
           </section>
         </div>
+        )}
 
         {/* Row 2: Dependability List + Notepad */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 border-t border-l border-[#262626]">
+        {(activeTab === 'impact' || activeTab === 'all') && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 sm:border-t sm:border-l border-[#262626]">
           {/* Panel 03: Dependability & Contributions */}
-          <section className="bg-[#000000] border-r border-b border-[#262626] p-5 sm:p-8 flex flex-col">
+          <section className="bg-[#000000] lg:border-r border-b border-[#262626] p-4 sm:p-8 flex flex-col">
             <div className="flex items-center justify-between gap-3 pb-5 border-b border-[#262626]">
               <div>
                 <div className="flex items-center gap-2">
@@ -869,7 +944,7 @@ export const ParsaveWorkspace: React.FC = () => {
           </section>
 
           {/* Panel 04: Parsave Notepad */}
-          <section className="bg-[#000000] border-r border-b border-[#262626] p-5 sm:p-8 flex flex-col">
+          <section className="bg-[#000000] sm:border-r border-b border-[#262626] p-4 sm:p-8 flex flex-col">
             <div className="flex items-center justify-between gap-3 pb-5 border-b border-[#262626]">
               <div>
                 <div className="flex items-center gap-2">
@@ -929,17 +1004,22 @@ export const ParsaveWorkspace: React.FC = () => {
             </div>
           </section>
         </div>
+        )}
 
         {/* Section 05: Yearly & Monthly Stats Explorer */}
-        <MonthlyStatsExplorer data={data} now={now} />
+        {(activeTab === 'monthly' || activeTab === 'all') && (
+          <MonthlyStatsExplorer data={data} now={now} />
+        )}
 
         {/* Section 06: Break Corner */}
-        <BreakCorner
-          breakLogs={data.breakLogs}
-          onChange={(breakLogs) => setData((prev) => ({ ...prev, breakLogs }))}
-          now={now}
-          sectionNumber="06"
-        />
+        {(activeTab === 'breaks' || activeTab === 'all') && (
+          <BreakCorner
+            breakLogs={data.breakLogs}
+            onChange={(breakLogs) => setData((prev) => ({ ...prev, breakLogs }))}
+            now={now}
+            sectionNumber="06"
+          />
+        )}
       </main>
     </div>
   );

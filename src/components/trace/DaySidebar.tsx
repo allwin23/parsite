@@ -14,7 +14,11 @@ import { useTraceAssist } from '../../context/TraceAssistContext';
 import { getTodayDateLabel } from '../../lib/traceApi';
 import type { TraceSessionStatus } from '../../types/database';
 
-export const DaySidebar: React.FC = () => {
+interface DaySidebarProps {
+  onSessionPick?: () => void;
+}
+
+export const DaySidebar: React.FC<DaySidebarProps> = ({ onSessionPick }) => {
   const {
     days,
     activeDayId,
@@ -109,7 +113,7 @@ export const DaySidebar: React.FC = () => {
   const isConfirmingDelete = Boolean(activeDayId && confirmDeleteDayId === activeDayId);
 
   return (
-    <aside className="w-80 shrink-0 bg-[#000000] border-r border-[#262626] flex flex-col h-full overflow-hidden">
+    <aside className="w-full lg:w-80 shrink-0 bg-[#000000] lg:border-r border-[#262626] flex flex-col h-full overflow-hidden">
       {/* 1. Clean Top Header */}
       <div className="px-4 py-3.5 border-b border-[#262626] flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
@@ -406,7 +410,10 @@ export const DaySidebar: React.FC = () => {
             return (
               <div
                 key={session.id}
-                onClick={() => setActiveSessionId(session.id)}
+                onClick={() => {
+                  setActiveSessionId(session.id);
+                  onSessionPick?.();
+                }}
                 className={`group relative p-3.5 transition-colors duration-150 cursor-pointer border-l-2 ${
                   isSelected
                     ? 'bg-[#0A0A0A] border-l-[#FF5500]'

@@ -48,7 +48,7 @@ export const TopNav: React.FC<TopNavProps> = ({
     : 'Cloud Ready';
 
   return (
-    <nav className="h-14 bg-[#000000] border-b border-[#262626] px-4 sm:px-6 flex items-center justify-between gap-4 shrink-0 z-30 pt-[env(safe-area-inset-top)]">
+    <nav className="min-h-14 bg-[#000000] border-b border-[#262626] px-4 sm:px-6 py-2 flex items-center justify-between gap-3 sm:gap-4 shrink-0 z-30 pt-[max(0.5rem,env(safe-area-inset-top))]">
       {/* Brand Mark */}
       <div className="flex items-center gap-3 min-w-0">
         <div className="w-7 h-7 border border-[#FFFFFF] bg-[#000000] text-[#FFFFFF] flex items-center justify-center font-semibold text-xs tracking-tight shrink-0">
@@ -80,8 +80,9 @@ export const TopNav: React.FC<TopNavProps> = ({
                   : 'bg-transparent text-[#8C8C8C] hover:text-[#FFFFFF]'
               }`}
             >
-              <Icon className="w-3.5 h-3.5" strokeWidth={1.5} />
-              <span>{item.label}</span>
+              <Icon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
+              <span className="hidden xl:inline whitespace-nowrap">{item.label}</span>
+              <span className="xl:hidden whitespace-nowrap">{item.shortLabel}</span>
               {item.id === 'trace' && (
                 <span className="w-1.5 h-1.5 bg-[#FF5500] inline-block" />
               )}

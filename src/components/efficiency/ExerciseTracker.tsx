@@ -242,7 +242,7 @@ export const ExerciseTracker: React.FC<ExerciseTrackerProps> = ({
   };
 
   return (
-    <section className="border border-[#262626] bg-[#000000]">
+    <section className="border-b sm:border border-[#262626] bg-[#000000]">
       {/* Section Header */}
       <div className="px-5 py-4 border-b border-[#262626] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>

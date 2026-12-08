@@ -80,6 +80,38 @@ function getPosterPrimaryQuote(poster: WallPoster): string {
   return '';
 }
 
+function pickRandomIds<T>(
+  items: T[],
+  count: number,
+  getId: (item: T) => string,
+  avoidIds: string[] = []
+): string[] {
+  if (items.length === 0 || count <= 0) return [];
+  const avoidSet = new Set(avoidIds);
+  const freshPool = items.filter((item) => !avoidSet.has(getId(item)));
+  const fallbackPool = items.filter((item) => avoidSet.has(getId(item)));
+
+  const shuffle = (arr: T[]) => {
+    const copy = [...arr];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  };
+
+  const combined = [...shuffle(freshPool), ...shuffle(fallbackPool)];
+  return combined.slice(0, Math.min(count, combined.length)).map(getId);
+}
+
+interface LiftCollageSelection {
+  posterIds: string[];
+  quoteIds: string[];
+  reasonIds: string[];
+  goalIds: string[];
+  bucketIds: string[];
+}
+
 const BUCKET_CATEGORIES = ['Travel', 'Experience', 'Skill', 'Ownership', 'Milestone'];
 const GOAL_HORIZONS = ['short-term', '90 Days', '2026', '2027', '2028', 'Long-Term'];
 
@@ -88,9 +120,22 @@ export const MotivationWorkspace: React.FC = () => {
   const [activeTab, setActiveTab] = useState<MotivationSectionTab>('all');
   const [activeGoalId, setActiveGoalId] = useState<string | null>(null);
 
-  // Spotlight / Lift modal state
+  // Spotlight / Lift Collage modal state
   const [liftIndex, setLiftIndex] = useState<number>(0);
   const [isLiftModalOpen, setIsLiftModalOpen] = useState<boolean>(false);
+  const [liftSelection, setLiftSelection] = useState<LiftCollageSelection>({
+    posterIds: [],
+    quoteIds: [],
+    reasonIds: [],
+    goalIds: [],
+    bucketIds: [],
+  });
+
+  // Quick standalone Favorite Quote form inside Fav Quotes view
+  const [quickQuoteText, setQuickQuoteText] = useState<string>('');
+  const [quickQuoteAuthor, setQuickQuoteAuthor] = useState<string>('');
+  const [quickQuoteSplitSeparate, setQuickQuoteSplitSeparate] = useState<boolean>(true);
+  const [quickQuotePinned, setQuickQuotePinned] = useState<boolean>(false);
 
   // Poster form (supports single & multi-poster upload together) & lightbox
   const [isPosterFormOpen, setIsPosterFormOpen] = useState<boolean>(false);
@@ -230,7 +275,7 @@ export const MotivationWorkspace: React.FC = () => {
     [data.posters, lightboxPosterId]
   );
 
-  // Featured Lift content (used in Hero & Need a Lift modal)
+  // Featured Lift content (Hero Banner + Collage Modal Pools)
   const liftPoster =
     sortedPosters.length > 0 ? sortedPosters[liftIndex % sortedPosters.length] : null;
   const liftReason =
@@ -239,8 +284,49 @@ export const MotivationWorkspace: React.FC = () => {
     () => data.goals.filter((g) => g.status === 'active'),
     [data.goals]
   );
-  const liftGoal =
-    activeGoals.length > 0 ? activeGoals[liftIndex % activeGoals.length] : null;
+
+  const collagePosters = useMemo(() => {
+    const byId = new Map(data.posters.map((p) => [p.id, p]));
+    const resolved = liftSelection.posterIds
+      .map((id) => byId.get(id))
+      .filter((p): p is WallPoster => Boolean(p));
+    return resolved.length > 0 ? resolved : sortedPosters.slice(0, 4);
+  }, [data.posters, liftSelection.posterIds, sortedPosters]);
+
+  const collageQuotes = useMemo(() => {
+    const byId = new Map(wallQuoteItems.map((q) => [q.id, q]));
+    const resolved = liftSelection.quoteIds
+      .map((id) => byId.get(id))
+      .filter((q): q is (typeof wallQuoteItems)[number] => Boolean(q));
+    return resolved.length > 0 ? resolved : wallQuoteItems.slice(0, 2);
+  }, [wallQuoteItems, liftSelection.quoteIds]);
+
+  const collageReasons = useMemo(() => {
+    const byId = new Map(data.reasons.map((r) => [r.id, r]));
+    const resolved = liftSelection.reasonIds
+      .map((id) => byId.get(id))
+      .filter((r): r is (typeof data.reasons)[number] => Boolean(r));
+    return resolved.length > 0 ? resolved : sortedReasons.slice(0, 2);
+  }, [data.reasons, liftSelection.reasonIds, sortedReasons]);
+
+  const collageGoals = useMemo(() => {
+    const goalPool = activeGoals.length > 0 ? activeGoals : data.goals;
+    const byId = new Map(goalPool.map((g) => [g.id, g]));
+    const resolved = liftSelection.goalIds
+      .map((id) => byId.get(id))
+      .filter((g): g is GoalRecord => Boolean(g));
+    return resolved.length > 0 ? resolved : goalPool.slice(0, 2);
+  }, [activeGoals, data.goals, liftSelection.goalIds]);
+
+  const collageBuckets = useMemo(() => {
+    const dreaming = data.bucketList.filter((b) => !b.completed);
+    const pool = dreaming.length > 0 ? dreaming : data.bucketList;
+    const byId = new Map(pool.map((b) => [b.id, b]));
+    const resolved = liftSelection.bucketIds
+      .map((id) => byId.get(id))
+      .filter((b): b is (typeof data.bucketList)[number] => Boolean(b));
+    return resolved.length > 0 ? resolved : pool.slice(0, 1);
+  }, [data.bucketList, liftSelection.bucketIds]);
 
   // If a goal is selected, render the dedicated Goal Detail Page View
   if (activeGoal) {
@@ -715,7 +801,59 @@ export const MotivationWorkspace: React.FC = () => {
     setInlineChecklistDrafts((prev) => ({ ...prev, [goalId]: '' }));
   };
 
+  const handleAddQuickQuotes = (e: React.FormEvent) => {
+    e.preventDefault();
+    const lines = parseLinesText(quickQuoteText);
+    if (lines.length === 0) return;
+
+    const nowMs = Date.now();
+    const authorTrimmed = quickQuoteAuthor.trim();
+
+    const created: WallPoster[] = quickQuoteSplitSeparate
+      ? lines.map((line, idx) => ({
+          id: `pst-${nowMs + idx}-${Math.random().toString(36).slice(2, 6)}`,
+          imageUrl: '',
+          quote: line,
+          lines: [],
+          author: authorTrimmed,
+          layout: 'plaque',
+          pinned: quickQuotePinned,
+          createdAt: new Date(nowMs + lines.length - idx).toISOString(),
+        }))
+      : [
+          {
+            id: `pst-${nowMs}-${Math.random().toString(36).slice(2, 6)}`,
+            imageUrl: '',
+            quote: lines[0],
+            lines: lines.slice(1),
+            author: authorTrimmed,
+            layout: 'plaque',
+            pinned: quickQuotePinned,
+            createdAt: new Date(nowMs).toISOString(),
+          },
+        ];
+
+    setData((prev) => ({
+      ...prev,
+      posters: [...created, ...prev.posters],
+    }));
+    setQuickQuoteText('');
+    setQuickQuoteAuthor('');
+    setQuickQuotePinned(false);
+  };
+
   const handleShuffleLift = () => {
+    const goalPool = activeGoals.length > 0 ? activeGoals : data.goals;
+    const dreamingBuckets = data.bucketList.filter((b) => !b.completed);
+    const bucketPool = dreamingBuckets.length > 0 ? dreamingBuckets : data.bucketList;
+
+    setLiftSelection((prev) => ({
+      posterIds: pickRandomIds(data.posters, 4, (p) => p.id, prev.posterIds),
+      quoteIds: pickRandomIds(wallQuoteItems, 2, (q) => q.id, prev.quoteIds),
+      reasonIds: pickRandomIds(data.reasons, 2, (r) => r.id, prev.reasonIds),
+      goalIds: pickRandomIds(goalPool, 2, (g) => g.id, prev.goalIds),
+      bucketIds: pickRandomIds(bucketPool, 1, (b) => b.id, prev.bucketIds),
+    }));
     setLiftIndex((i) => i + 1);
     setIsLiftModalOpen(true);
   };
@@ -816,10 +954,10 @@ export const MotivationWorkspace: React.FC = () => {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 py-8 sm:py-10 space-y-10">
+      <main className="max-w-7xl mx-auto px-0 sm:px-8 lg:px-12 py-0 sm:py-8 space-y-4 sm:space-y-10">
         {/* Hero Anchor Banner when any poster or reason exists */}
         {activeTab === 'all' && (liftPoster || liftReason) && (
-          <section className="border border-[#262626] bg-[#0A0A0A] grid grid-cols-1 lg:grid-cols-12">
+          <section className="border-b sm:border border-[#262626] bg-[#0A0A0A] grid grid-cols-1 lg:grid-cols-12">
             {liftPoster && liftPoster.imageUrl && (
               <div
                 onClick={() => setLightboxPosterId(liftPoster.id)}
@@ -891,7 +1029,7 @@ export const MotivationWorkspace: React.FC = () => {
 
         {/* SECTION 01: THE WALL (Posters & Favorite Quotes Together) */}
         {showWall && (
-          <section className="border border-[#262626] bg-[#000000]">
+          <section className="border-b sm:border border-[#262626] bg-[#000000]">
             <div className="px-5 sm:px-8 py-5 border-b border-[#262626] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div>
                 <div className="flex flex-wrap items-center gap-2.5">
@@ -1191,64 +1329,125 @@ Line 3: Keep stacking quiet work."
               </form>
             )}
 
-            {/* Wall Content: Fav Quotes Feed OR Posters Grid */}
-            {sortedPosters.length === 0 ? (
+            {/* Wall Content: Fav Quotes View (with Quick Add) OR Posters Grid */}
+            {wallFilter === 'quotes' ? (
+              <div>
+                {/* Quick Standalone Favorite Quote(s) Composer */}
+                <form
+                  onSubmit={handleAddQuickQuotes}
+                  className="p-5 sm:px-8 border-b border-[#262626] bg-[#0A0A0A] space-y-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#FFFFFF]">
+                      Add Standalone Favorite Quote(s)
+                    </span>
+                    <label className="inline-flex items-center gap-2 text-[11px] text-[#8C8C8C] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={quickQuoteSplitSeparate}
+                        onChange={(e) => setQuickQuoteSplitSeparate(e.target.checked)}
+                        className="accent-[#14B8A6]"
+                      />
+                      <span>Make each line its own separate quote card</span>
+                    </label>
+                  </div>
+
+                  <textarea
+                    rows={3}
+                    required
+                    placeholder="Write or paste your favorite quotes (put one per line to add multiple standalone quotes at once)..."
+                    value={quickQuoteText}
+                    onChange={(e) => setQuickQuoteText(e.target.value)}
+                    className="w-full p-3 text-sm bg-[#000000] border border-[#262626] rounded-[2px] text-[#FFFFFF] placeholder:text-[#8C8C8C] focus:outline-none focus:border-[#14B8A6] leading-[1.6]"
+                  />
+
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-3 flex-1">
+                      <input
+                        type="text"
+                        placeholder="Author / Person (optional, e.g. Marcus Aurelius)"
+                        value={quickQuoteAuthor}
+                        onChange={(e) => setQuickQuoteAuthor(e.target.value)}
+                        className="flex-1 min-w-[200px] min-h-[38px] px-3 text-xs bg-[#000000] border border-[#262626] rounded-[2px] text-[#FFFFFF] placeholder:text-[#8C8C8C] focus:outline-none focus:border-[#14B8A6]"
+                      />
+                      <label className="inline-flex items-center gap-1.5 text-xs text-[#E5E5E5] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={quickQuotePinned}
+                          onChange={(e) => setQuickQuotePinned(e.target.checked)}
+                          className="accent-[#FF5500]"
+                        />
+                        <span>Pin</span>
+                      </label>
+                    </div>
+
+                    <button
+                      type="submit"
+                      className="min-h-[38px] inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-[#FFFFFF] hover:bg-[#FF5500] text-[#000000] hover:text-[#FFFFFF] text-xs font-semibold rounded-[2px] transition-colors cursor-pointer shrink-0"
+                    >
+                      <Plus className="w-3.5 h-3.5" strokeWidth={2} />
+                      <span>Add to Fav Quotes</span>
+                    </button>
+                  </div>
+                </form>
+
+                {wallQuoteItems.length === 0 ? (
+                  <div className="p-8 sm:p-12 text-center sm:text-left">
+                    <p className="text-sm font-semibold text-[#FFFFFF]">No favorite quote lines yet</p>
+                    <p className="text-xs text-[#8C8C8C] mt-1 max-w-md">
+                      Add standalone quotes above, or click any poster on The Wall to attach quote lines to it.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 border-l border-[#262626]">
+                    {wallQuoteItems.map((item, qIdx) => (
+                      <article
+                        key={item.id}
+                        onClick={() => setLightboxPosterId(item.posterId)}
+                        className="p-5 sm:p-6 bg-[#000000] hover:bg-[#0A0A0A] border-r border-b border-[#262626] flex items-start gap-4 cursor-pointer transition-colors"
+                      >
+                        {item.imageUrl ? (
+                          <img
+                            src={item.imageUrl}
+                            alt={item.author || 'Poster'}
+                            className="w-12 h-12 object-cover border border-[#262626] shrink-0"
+                          />
+                        ) : (
+                          <div className="w-12 h-12 border border-[#262626] bg-[#0A0A0A] flex items-center justify-center font-mono text-xs font-semibold text-[#FF5500] shrink-0">
+                            {String(qIdx + 1).padStart(2, '0')}
+                          </div>
+                        )}
+
+                        <div className="min-w-0 flex-1 space-y-2">
+                          <p className="text-sm sm:text-base font-semibold text-[#FFFFFF] leading-[1.45]">
+                            &ldquo;{item.line}&rdquo;
+                          </p>
+                          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                            <span className="font-mono text-[#FF5500]">
+                              #{String(qIdx + 1).padStart(2, '0')}
+                            </span>
+                            {item.author && (
+                              <span className="font-mono text-[#14B8A6]">
+                                — {item.author}
+                              </span>
+                            )}
+                            {item.pinned && (
+                              <span className="text-[#FF5500] font-mono">· PINNED</span>
+                            )}
+                          </div>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : sortedPosters.length === 0 ? (
               <div className="p-8 sm:p-12 text-center sm:text-left">
                 <p className="text-sm font-semibold text-[#FFFFFF]">Your wall is blank</p>
                 <p className="text-xs text-[#8C8C8C] mt-1 max-w-md">
-                  Click &ldquo;Add Posters&rdquo; to upload multiple photos of your greats together, give each poster its own favorite lines, or hang quote plaques.
+                  Click &ldquo;Add Posters&rdquo; to upload multiple photos of your greats together, or switch to &ldquo;Fav Quotes&rdquo; to add standalone quotes.
                 </p>
               </div>
-            ) : wallFilter === 'quotes' ? (
-              wallQuoteItems.length === 0 ? (
-                <div className="p-8 sm:p-12 text-center sm:text-left">
-                  <p className="text-sm font-semibold text-[#FFFFFF]">No favorite quote lines yet</p>
-                  <p className="text-xs text-[#8C8C8C] mt-1 max-w-md">
-                    Click any poster on The Wall to add lines to it, or add favorite lines when uploading posters.
-                  </p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 border-t border-l border-[#262626]">
-                  {wallQuoteItems.map((item, qIdx) => (
-                    <article
-                      key={item.id}
-                      onClick={() => setLightboxPosterId(item.posterId)}
-                      className="p-5 sm:p-6 bg-[#000000] hover:bg-[#0A0A0A] border-r border-b border-[#262626] flex items-start gap-4 cursor-pointer transition-colors"
-                    >
-                      {item.imageUrl ? (
-                        <img
-                          src={item.imageUrl}
-                          alt={item.author || 'Poster'}
-                          className="w-12 h-12 object-cover border border-[#262626] shrink-0"
-                        />
-                      ) : (
-                        <div className="w-12 h-12 border border-[#262626] bg-[#0A0A0A] flex items-center justify-center font-mono text-xs font-semibold text-[#FF5500] shrink-0">
-                          {String(qIdx + 1).padStart(2, '0')}
-                        </div>
-                      )}
-
-                      <div className="min-w-0 flex-1 space-y-2">
-                        <p className="text-sm sm:text-base font-semibold text-[#FFFFFF] leading-[1.45]">
-                          &ldquo;{item.line}&rdquo;
-                        </p>
-                        <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                          <span className="font-mono text-[#FF5500]">
-                            #{String(qIdx + 1).padStart(2, '0')}
-                          </span>
-                          {item.author && (
-                            <span className="font-mono text-[#14B8A6]">
-                              — {item.author}
-                            </span>
-                          )}
-                          {item.pinned && (
-                            <span className="text-[#FF5500] font-mono">· PINNED</span>
-                          )}
-                        </div>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              )
             ) : filteredWallPosters.length === 0 ? (
               <div className="p-8 sm:p-12 text-center sm:text-left">
                 <p className="text-sm font-semibold text-[#FFFFFF]">No photo posters yet</p>
@@ -1449,12 +1648,12 @@ Line 3: Keep stacking quiet work."
 
         {/* SECTION 02 & 03: MY WHY + BUCKET LIST */}
         {(showWhy || showBucket) && (
-          <div className="grid grid-cols-1 lg:grid-cols-2 border-t border-l border-[#262626]">
+          <div className="grid grid-cols-1 lg:grid-cols-2 sm:border-t sm:border-l border-[#262626]">
             {/* Section 02: My "Why" */}
             {showWhy && (
               <section
-                className={`bg-[#000000] border-r border-b border-[#262626] p-5 sm:p-8 flex flex-col ${
-                  !showBucket ? 'lg:col-span-2' : ''
+                className={`bg-[#000000] lg:border-r border-b border-[#262626] p-4 sm:p-8 flex flex-col ${
+                  !showBucket ? 'lg:col-span-2 sm:border-r' : ''
                 }`}
               >
                 <div className="flex items-center justify-between gap-3 pb-5 border-b border-[#262626]">
@@ -1663,7 +1862,7 @@ Line 3: Keep stacking quiet work."
             {/* Section 03: Bucket List */}
             {showBucket && (
               <section
-                className={`bg-[#000000] border-r border-b border-[#262626] p-5 sm:p-8 flex flex-col ${
+                className={`bg-[#000000] sm:border-r border-b border-[#262626] p-4 sm:p-8 flex flex-col ${
                   !showWhy ? 'lg:col-span-2' : ''
                 }`}
               >
@@ -1820,7 +2019,7 @@ Line 3: Keep stacking quiet work."
 
         {/* SECTION 04: GOALS (Click Any Goal for Detailed Page) */}
         {showGoals && (
-          <section className="border border-[#262626] bg-[#000000]">
+          <section className="border-b sm:border border-[#262626] bg-[#000000]">
             <div className="px-5 sm:px-8 py-5 border-b border-[#262626] flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2">
@@ -2656,20 +2855,26 @@ Step 3: Final milestone"
         </div>
       )}
 
-      {/* Need a Lift Focus Spotlight Modal */}
+      {/* Need a Lift Dynamic Collage Modal */}
       {isLiftModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#000000]/90"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-[#000000]/92"
           onClick={() => setIsLiftModalOpen(false)}
         >
           <div
-            className="bg-[#000000] border border-[#FFFFFF] rounded-[2px] max-w-xl w-full overflow-hidden"
+            className="bg-[#000000] border border-[#FFFFFF] rounded-[2px] max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-6 py-4 border-b border-[#262626] bg-[#0A0A0A] flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Flame className="w-4 h-4 text-[#FF5500]" strokeWidth={1.5} />
-                <span className="text-sm font-bold text-[#FFFFFF]">Daily Lift</span>
+            {/* Header */}
+            <div className="px-5 sm:px-6 py-4 border-b border-[#262626] bg-[#0A0A0A] flex items-center justify-between gap-3 shrink-0">
+              <div className="flex items-center gap-2.5">
+                <Flame className="w-4 h-4 text-[#FF5500]" strokeWidth={1.75} />
+                <span className="text-sm sm:text-base font-bold text-[#FFFFFF]">
+                  Lift Collage
+                </span>
+                <span className="hidden sm:inline font-mono text-[11px] text-[#8C8C8C]">
+                  · Posters + Quotes + Whys + Goals to Conquer
+                </span>
               </div>
               <button
                 type="button"
@@ -2680,90 +2885,216 @@ Step 3: Final milestone"
               </button>
             </div>
 
-            <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
-              {liftPoster && liftPoster.imageUrl && (
-                <img
-                  src={liftPoster.imageUrl}
-                  alt={liftPoster.author || 'Inspiration'}
-                  className="w-full max-h-56 object-cover border border-[#262626]"
-                />
-              )}
+            {/* Collage Body */}
+            <div className="p-5 sm:p-6 space-y-6 overflow-y-auto flex-1">
+              {/* 1. Visual Posters Collage Grid */}
+              {collagePosters.length > 0 ? (
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between text-[11px] font-mono text-[#FF5500]">
+                    <span>01 · WALL POSTER COLLAGE ({collagePosters.length})</span>
+                    <span className="text-[#8C8C8C]">Tap any card to inspect</span>
+                  </div>
 
-              {liftPoster && getPosterPrimaryQuote(liftPoster) ? (
-                <div className="space-y-2">
-                  <p className="text-lg sm:text-xl font-bold text-[#FFFFFF] leading-[1.35]">
-                    &ldquo;{getPosterPrimaryQuote(liftPoster)}&rdquo;
-                  </p>
-                  {liftPoster.lines && liftPoster.lines.length > 1 && (
-                    <div className="space-y-1 pt-1">
-                      {liftPoster.lines
-                        .filter((l) => l !== getPosterPrimaryQuote(liftPoster))
-                        .slice(0, 3)
-                        .map((line, lIdx) => (
-                          <p key={lIdx} className="text-xs text-[#E5E5E5] leading-[1.5]">
-                            · {line}
-                          </p>
-                        ))}
-                    </div>
-                  )}
-                  {liftPoster.author && (
-                    <p className="font-mono text-xs text-[#14B8A6]">
-                      — {liftPoster.author}
-                    </p>
-                  )}
+                  <div
+                    className={`grid gap-3 ${
+                      collagePosters.length === 1
+                        ? 'grid-cols-1'
+                        : collagePosters.length === 2
+                        ? 'grid-cols-1 sm:grid-cols-2'
+                        : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
+                    }`}
+                  >
+                    {collagePosters.map((poster) => {
+                      const mainLine = getPosterPrimaryQuote(poster);
+                      return (
+                        <div
+                          key={poster.id}
+                          onClick={() => {
+                            setIsLiftModalOpen(false);
+                            setLightboxPosterId(poster.id);
+                          }}
+                          className="border border-[#262626] hover:border-[#FF5500] bg-[#0A0A0A] flex flex-col justify-between overflow-hidden cursor-pointer transition-colors"
+                        >
+                          {poster.imageUrl && (
+                            <img
+                              src={poster.imageUrl}
+                              alt={poster.author || 'Collage poster'}
+                              className="w-full h-40 object-cover border-b border-[#262626]"
+                            />
+                          )}
+                          <div className="p-3.5 flex-1 flex flex-col justify-between gap-2">
+                            {mainLine ? (
+                              <p className="text-xs font-semibold text-[#FFFFFF] leading-[1.45] line-clamp-4">
+                                &ldquo;{mainLine}&rdquo;
+                              </p>
+                            ) : (
+                              <p className="text-xs text-[#8C8C8C] italic">Visual anchor</p>
+                            )}
+                            {poster.author && (
+                              <span className="font-mono text-[10px] text-[#14B8A6] truncate">
+                                — {poster.author}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               ) : (
-                <p className="text-sm text-[#8C8C8C]">
-                  Add posters and quotes to The Wall so your Daily Lift can pull them up anytime you need a reset.
-                </p>
+                <div className="p-4 border border-[#262626] bg-[#0A0A0A] text-xs text-[#8C8C8C]">
+                  Add posters and favorite quotes to The Wall to populate your visual Lift Collage.
+                </div>
               )}
 
-              {liftReason && (
-                <div className="p-4 bg-[#0A0A0A] border border-[#262626] space-y-1">
-                  <div className="text-[11px] font-mono text-[#FF5500]">YOUR WHY</div>
-                  <div className="text-sm font-semibold text-[#FFFFFF]">{liftReason.title}</div>
-                  {liftReason.detail && (
-                    <p className="text-xs text-[#E5E5E5] leading-[1.6]">{liftReason.detail}</p>
+              {/* 2. Quotes + Whys Row */}
+              {(collageQuotes.length > 0 || collageReasons.length > 0) && (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  {/* Random Fav Quotes */}
+                  {collageQuotes.length > 0 && (
+                    <div className="border border-[#262626] bg-[#0A0A0A] p-4 space-y-3">
+                      <div className="text-[11px] font-mono text-[#14B8A6]">
+                        02 · FAV QUOTE LINES
+                      </div>
+                      <div className="space-y-3 divide-y divide-[#262626]">
+                        {collageQuotes.map((qItem, idx) => (
+                          <div key={qItem.id} className={idx > 0 ? 'pt-3' : ''}>
+                            <p className="text-sm sm:text-base font-bold text-[#FFFFFF] leading-[1.4]">
+                              &ldquo;{qItem.line}&rdquo;
+                            </p>
+                            {qItem.author && (
+                              <span className="block mt-1 font-mono text-[11px] text-[#14B8A6]">
+                                — {qItem.author}
+                              </span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Random Your Whys */}
+                  {collageReasons.length > 0 && (
+                    <div className="border border-[#262626] bg-[#0A0A0A] p-4 space-y-3">
+                      <div className="text-[11px] font-mono text-[#FF5500]">
+                        03 · REMEMBER YOUR WHY
+                      </div>
+                      <div className="space-y-3 divide-y divide-[#262626]">
+                        {collageReasons.map((reason, idx) => (
+                          <div key={reason.id} className={idx > 0 ? 'pt-3' : ''}>
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-sm font-bold text-[#FFFFFF]">
+                                {reason.title}
+                              </span>
+                              <span className="font-mono text-[10px] text-[#14B8A6] shrink-0">
+                                {reason.category}
+                              </span>
+                            </div>
+                            {reason.detail && (
+                              <p className="text-xs text-[#E5E5E5] leading-[1.55] mt-1">
+                                {reason.detail}
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                   )}
                 </div>
               )}
 
-              {liftGoal && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsLiftModalOpen(false);
-                    setActiveGoalId(liftGoal.id);
-                  }}
-                  className="w-full p-4 bg-[#0A0A0A] border border-[#262626] hover:border-[#14B8A6] text-left flex items-center justify-between gap-3 cursor-pointer"
-                >
-                  <div className="min-w-0">
-                    <div className="text-[11px] font-mono text-[#14B8A6]">
-                      ACTIVE GOAL · {getGoalProgress(liftGoal)}%
-                    </div>
-                    <div className="text-sm font-semibold text-[#FFFFFF] truncate">
-                      {liftGoal.title}
-                    </div>
+              {/* 3. Goals to Conquer & Bucket Dreams */}
+              {(collageGoals.length > 0 || collageBuckets.length > 0) && (
+                <div className="space-y-2.5">
+                  <div className="text-[11px] font-mono text-[#14B8A6]">
+                    04 · GOALS TO CONQUER
                   </div>
-                  <ArrowRight className="w-4 h-4 text-[#14B8A6] shrink-0" strokeWidth={1.5} />
-                </button>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {collageGoals.map((goal) => {
+                      const pct = getGoalProgress(goal);
+                      const nextStep = goal.milestones.find((m) => !m.done);
+                      const dreamObj = data.dreams.find((d) => d.id === goal.dreamId);
+
+                      return (
+                        <button
+                          key={goal.id}
+                          type="button"
+                          onClick={() => {
+                            setIsLiftModalOpen(false);
+                            setActiveGoalId(goal.id);
+                          }}
+                          className="p-4 bg-[#0A0A0A] border border-[#262626] hover:border-[#14B8A6] text-left flex items-start gap-3 cursor-pointer transition-colors"
+                        >
+                          {goal.coverImageUrl && (
+                            <img
+                              src={goal.coverImageUrl}
+                              alt={goal.title}
+                              className="w-16 h-16 object-cover border border-[#262626] shrink-0"
+                            />
+                          )}
+                          <div className="min-w-0 flex-1 space-y-1.5">
+                            <div className="flex items-center justify-between gap-2 text-[10px] font-mono">
+                              <span className="text-[#FF5500] truncate">
+                                {dreamObj ? dreamObj.title.toUpperCase() : goal.category.toUpperCase()}
+                              </span>
+                              <span className="text-[#14B8A6] font-bold">{pct}%</span>
+                            </div>
+                            <div className="text-sm font-bold text-[#FFFFFF] truncate">
+                              {goal.title}
+                            </div>
+                            <div className="w-full h-1 bg-[#262626]">
+                              <div
+                                className="h-full bg-[#14B8A6]"
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                            {nextStep && (
+                              <p className="text-[11px] text-[#8C8C8C] truncate">
+                                Next: <span className="text-[#E5E5E5]">{nextStep.title}</span>
+                              </p>
+                            )}
+                          </div>
+                          <ArrowRight className="w-4 h-4 text-[#14B8A6] shrink-0 mt-1" strokeWidth={1.5} />
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {collageBuckets.map((bkt) => (
+                    <div
+                      key={bkt.id}
+                      className="px-4 py-3 bg-[#0A0A0A] border border-[#262626] flex items-center justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <Compass className="w-3.5 h-3.5 text-[#FF5500] shrink-0" strokeWidth={1.5} />
+                        <span className="text-xs font-medium text-[#FFFFFF] truncate">
+                          Bucket Dream: {bkt.title}
+                        </span>
+                      </div>
+                      <span className="font-mono text-[11px] text-[#14B8A6] shrink-0">
+                        {bkt.category}
+                      </span>
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
 
-            <div className="px-6 py-4 border-t border-[#262626] bg-[#0A0A0A] flex items-center justify-between">
+            {/* Footer Controls */}
+            <div className="px-5 sm:px-6 py-4 border-t border-[#262626] bg-[#0A0A0A] flex items-center justify-between shrink-0">
               <button
                 type="button"
-                onClick={() => setLiftIndex((i) => i + 1)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#262626] hover:border-[#14B8A6] text-xs font-medium text-[#FFFFFF] rounded-[2px] cursor-pointer"
+                onClick={handleShuffleLift}
+                className="inline-flex items-center gap-1.5 px-4 py-2 border border-[#14B8A6] text-[#14B8A6] hover:bg-[#14B8A6] hover:text-[#000000] text-xs font-semibold rounded-[2px] transition-colors cursor-pointer"
               >
-                <Shuffle className="w-3.5 h-3.5" strokeWidth={1.5} />
-                <span>Shuffle Another</span>
+                <Shuffle className="w-3.5 h-3.5" strokeWidth={1.75} />
+                <span>Shuffle Collage</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setIsLiftModalOpen(false)}
-                className="px-4 py-2 bg-[#FFFFFF] hover:bg-[#FF5500] text-[#000000] hover:text-[#FFFFFF] text-xs font-semibold rounded-[2px] cursor-pointer"
+                className="px-4 py-2 bg-[#FFFFFF] hover:bg-[#FF5500] text-[#000000] hover:text-[#FFFFFF] text-xs font-semibold rounded-[2px] transition-colors cursor-pointer"
               >
                 Back to Work
               </button>
